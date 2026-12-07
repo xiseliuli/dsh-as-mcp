@@ -4,7 +4,6 @@ import { basename, isAbsolute, dirname, resolve as resolveAbsolute } from 'node:
 
 import type { Config } from '../config.js'
 import { optional } from '../config.js'
-import { DEFAULT_AGENT_TOOLS } from '../defaults.js'
 import { combineCosts, readSessionCost, type CostReport } from './cost.js'
 import { loadOwnedSessions, saveOwnedSessions } from './ownership.js'
 import {
@@ -3062,12 +3061,30 @@ export class DshDriver {
     }
     if (typeof registry.snapshot === 'function') {
       const snapshot = await registry.snapshot(options)
-      return { skills: snapshot.skills, complete: snapshot.complete }
+      return { skills: snapshot.skills.filter((skill) => this.isSkillAllowed(skill.name)), complete: snapshot.complete }
     }
     const skills = await registry.list(options)
     // No snapshot means no completeness signal at all; claiming "complete" would be a
     // claim the profile cannot support.
-    return { skills, complete: false }
+    return { skills: skills.filter((skill) => this.isSkillAllowed(skill.name)), complete: false }
+  }
+
+  /**
+   * Administrative catalog for the settings UI. Unlike `listSkills`, this returns
+   * every host skill, including entries blocked by the endpoint policy, so an
+   * operator can inspect and remove blacklist entries.
+   */
+  async listSkillCatalog(request: { cwd?: string } = {}): Promise<{
+    skills: readonly DshSkillSummary[]
+    complete: boolean
+  }> {
+    const { registry } = this.skillsFor(undefined)
+    const options = request.cwd === undefined ? {} : { cwd: request.cwd }
+    if (typeof registry.snapshot === 'function') {
+      const snapshot = await registry.snapshot(options)
+      return { skills: snapshot.skills, complete: snapshot.complete }
+    }
+    return { skills: await registry.list(options), complete: false }
   }
 
   /**
@@ -3092,6 +3109,9 @@ export class DshDriver {
     const { registry, scope } = this.skillsFor(request.sessionId)
     const name = request.name.trim()
     if (name === '') throw new Error('skill_read needs a non-empty skill name')
+    if (!this.isSkillAllowed(name)) {
+      throw new Error(`skill "${name}" is blocked by this endpoint's skills policy`)
+    }
     const skill = await registry.get(name, {
       ...(request.cwd === undefined ? {} : { cwd: request.cwd }),
       ...(request.signal === undefined ? {} : { signal: request.signal }),
@@ -3111,6 +3131,11 @@ export class DshDriver {
       skill: { ...skill, content: bounded },
       ...(bounded.length < body.length ? { textTruncated: true as const } : {}),
     }
+  }
+
+  /** Whether a skill is visible through this endpoint's global policy. */
+  private isSkillAllowed(name: string): boolean {
+    return this.config.skills.default === 'allow' && !this.config.skills.deny.includes(name)
   }
 
   /**
@@ -5629,20 +5654,46 @@ export class DshDriver {
   // ---------------------------------------------------------------------------
 
   /**
-   * The harness tools this caller may invoke, as the given session's agent sees
-   * them.
-   *
-   * Two filters compose, and both are needed. The allow-list is this plugin's:
-   * it decides what the endpoint exposes at all, and it is applied to the listing
-   * as well as to execution so a caller cannot discover what it may not call. The
-   * scope is the harness's: `schemas(agent)` already hides tools the session's own
-   * policy restricts away, so a caller under a narrower preset sees a narrower
-   * toolbox without this plugin reimplementing that model.
-   *
-   * A session is mandatory because the second filter *is* the agent: without one
-   * there is no scope to resolve, and the harness answers with an empty toolbox
-   * rather than the deployment default.
+   * The settings catalogue is a union of tools registered in live Agent scopes.
+   * It is deliberately global to this endpoint; the session-specific list below
+   * still resolves one Agent and applies that Agent's own DSH tool scope.
    */
+  /**
+   * Union of tools exposed in currently live Agent scopes. DSH tool registration
+   * is preset/Agent scoped, so this is a live-scope catalog rather than a promise
+   * that every installed plugin tool is discoverable before its Agent is created.
+   * Actual calls are still checked against the requested session's own scope.
+   */
+  listAgentToolCatalog(): {
+    tools: { name: string; description: string; source: 'builtin' | 'plugin'; scopes: number }[]
+    agentsScanned: number
+  } {
+    const registry = this.toolRegistry()
+    const agents = this.agentRegistry()?.list?.() ?? []
+    if (registry === undefined) return { tools: [], agentsScanned: agents.length }
+    const catalog = new Map<string, { name: string; description: string; source: 'builtin' | 'plugin'; scopes: number }>()
+    for (const agent of agents) {
+      for (const schema of registry.schemas(agent) ?? []) {
+        const existing = catalog.get(schema.name)
+        if (existing === undefined) {
+          catalog.set(schema.name, {
+            name: schema.name,
+            description: schema.description,
+            source: schema.name.startsWith('local@') ? 'plugin' : 'builtin',
+            scopes: 1,
+          })
+        } else {
+          existing.scopes += 1
+        }
+      }
+    }
+    return {
+      tools: [...catalog.values()].sort((left, right) => left.name.localeCompare(right.name)),
+      agentsScanned: agents.length,
+    }
+  }
+
+  /** Return only tools both visible to this Agent and permitted by endpoint policy. */
   async listAgentTools(request: { sessionId: string }): Promise<{
     tools: { name: string; description: string; parameters: Record<string, unknown> }[]
     sessionId: string
@@ -5652,9 +5703,8 @@ export class DshDriver {
     const registry = this.requireToolRegistry()
     const { agent, scopeError } = await this.resolveScope(request.sessionId)
     const visible = registry.schemas(agent) ?? []
-    const permitted = this.permittedAgentTools()
     const tools = visible
-      .filter((schema) => permitted.has(schema.name))
+      .filter((schema) => this.isAgentToolAllowed(schema.name))
       .map((schema) => ({
         name: schema.name,
         description: schema.description,
@@ -5706,12 +5756,11 @@ export class DshDriver {
     error?: string
   }> {
     const registry = this.requireToolRegistry()
-    const permitted = this.permittedAgentTools()
-    if (!permitted.has(request.name)) {
+    if (!this.isAgentToolAllowed(request.name)) {
       throw new Error(
         `tool "${request.name}" is not exposed by this endpoint. `
         + 'Only the names in dsh_tool_list may be called; an operator can add one '
-        + 'with the agentTools.allow setting.',
+        + 'with the Agent tool access controls in the settings panel.',
       )
     }
 
@@ -5834,12 +5883,15 @@ export class DshDriver {
     return toolBatchResultOf(output)
   }
 
-  /** The tool names this configuration exposes. */
-  private permittedAgentTools(): Set<string> {
-    const { allow, deny } = this.config.agentTools
-    const names = allow.length > 0 ? allow : DEFAULT_AGENT_TOOLS.allow
-    const denied = new Set(deny)
-    return new Set(names.filter((name) => !denied.has(name)))
+  /** Apply the same access rule to listing and execution. */
+  private isAgentToolAllowed(name: string): boolean {
+    const policy = this.config.agentTools
+    if (name.startsWith('local@')) {
+      if (!policy.includePluginTools || policy.pluginDeny.includes(name)) return false
+      return policy.pluginAllow.includes(name) || policy.pluginDefault === 'allow'
+    }
+    if (policy.policy.blacklist) return true
+    return policy.allow.includes(name)
   }
 
   /**

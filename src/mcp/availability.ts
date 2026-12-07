@@ -53,6 +53,7 @@ const GROUP_TOOLS: Record<keyof ToolToggles, readonly string[]> = {
   files: ['file_read', 'file_read_image', 'file_write', 'file_edit', 'file_list', 'file_delete', 'file_move'],
   shell: ['shell_run', 'shell_start', 'shell_output', 'shell_kill', 'shell_list'],
   agentTools: ['dsh_tool_list', 'dsh_tool_call'],
+  trace: [],
   usage: ['session_usage'],
 }
 
@@ -63,6 +64,7 @@ const GROUP_LABEL: Record<keyof ToolToggles, string> = {
   files: 'files',
   shell: 'shell',
   agentTools: 'agent tools',
+  trace: 'tool-call trace',
   usage: 'usage',
 }
 

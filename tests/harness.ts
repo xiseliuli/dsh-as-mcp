@@ -275,8 +275,9 @@ export function testConfig(overrides: Partial<Config['tools']> = {}, port = 0): 
   return {
     http: { enabled: true, host: '127.0.0.1', port, path: '/mcp', mountOnWebServer: false },
     auth: { token: TOKEN },
-    tools: { workspace: true, session: true, files: true, shell: false, agentTools: false, usage: false, ...overrides },
-    agentTools: { allow: [...DEFAULT_AGENT_TOOLS.allow], deny: [...DEFAULT_AGENT_TOOLS.deny] },
+    tools: { workspace: true, session: true, files: true, shell: false, agentTools: false, trace: true, usage: false, ...overrides },
+    agentTools: { ...DEFAULT_AGENT_TOOLS, allow: [...DEFAULT_AGENT_TOOLS.allow], deny: [...DEFAULT_AGENT_TOOLS.deny], pluginAllow: [], pluginDeny: [] },
+    skills: { default: 'allow', deny: [] },
     session: { agentPreset: '', provider: '', model: '', promptTimeoutMs: 1000, scope: 'all' },
     limits: { maxReadBytes: 1024, shellTimeoutMs: 1000, agentToolTimeoutMs: 1000 },
     approval: { policy: 'inherit', humanTimeoutMs: 120000, guardMutations: false },
@@ -310,6 +311,7 @@ export async function boot(
     settingsRegistered: false,
     tokenFile: '/tmp/dsh-as-mcp/token',
     enabledToolGroups: ['workspace', 'session', 'files'],
+    agentToolCatalog: { tools: [], agentsScanned: 0 },
   })
   const pushes = options.pushes ?? new EndpointPushes()
   const requestHandler = createRequestHandler({

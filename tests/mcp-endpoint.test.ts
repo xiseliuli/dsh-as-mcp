@@ -737,6 +737,7 @@ describe('MCP Streamable HTTP endpoint', () => {
           settingsRegistered: false,
           tokenFile: '/tmp/dsh-as-mcp/token',
           enabledToolGroups: ['workspace', 'session', 'files'],
+          agentToolCatalog: { tools: [], agentsScanned: 0 },
         }),
         connection: () => ({ url: first.url, token: 'x', tokenSource: 'test', mountedOnWebServer: false }),
         log: silentLog,

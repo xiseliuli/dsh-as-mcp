@@ -149,11 +149,15 @@ function fakeBatchTools(options: { visible?: string[]; fail?: boolean; text?: st
 function driverWith(input: {
   tools?: unknown
   resolveAgent?: (sessionId: string) => Promise<unknown>
-  config?: Partial<Config['tools']> & { allow?: string[]; deny?: string[] }
+  config?: Partial<Config['tools']> & {
+    allow?: string[]; deny?: string[]; includePluginTools?: boolean; pluginDefault?: 'allow' | 'deny';
+    pluginAllow?: string[]; pluginDeny?: string[]; policy?: { blacklist?: boolean }
+  }
 } = {}): DshDriver {
   const ctx = new Context()
   contexts.push(ctx)
   ctx.provide('tools', input.tools ?? fakeTools().tools)
+  ctx.provide('agents', { list: () => [AGENT], get: () => AGENT })
   ctx.provide('sessionController', {
     resolveAgent: input.resolveAgent ?? (async () => ({ agent: AGENT })),
     create: async () => ({ sessionId: 's' }),
@@ -168,9 +172,16 @@ function driverWith(input: {
     ...base,
     tools: { ...base.tools, ...input.config },
     agentTools: {
+      ...base.agentTools,
       allow: input.config?.allow ?? [...DEFAULT_AGENT_TOOLS.allow],
       deny: input.config?.deny ?? [],
+      includePluginTools: input.config?.includePluginTools ?? true,
+      pluginDefault: input.config?.pluginDefault ?? 'deny',
+      pluginAllow: input.config?.pluginAllow ?? [],
+      pluginDeny: input.config?.pluginDeny ?? [],
+      policy: { blacklist: input.config?.policy?.blacklist ?? false },
     },
+    skills: base.skills,
   }
   return new DshDriver(ctx, () => config)
 }
@@ -358,6 +369,58 @@ describe('listAgentTools', () => {
     // Unscoped rather than wrong: the call still reports the failure instead of
     // pretending the empty list is an answer.
     expect(tools.scopes).toEqual([undefined])
+  })
+})
+
+describe('agent tool catalog', () => {
+  it('marks local@ registrations as plugin tools and other registry entries as built-ins', () => {
+    const tools = fakeTools({ visible: ['read', 'workflow', 'local@demo.echo'] })
+    const catalog = driverWith({ tools: tools.tools }).listAgentToolCatalog()
+    expect(catalog.agentsScanned).toBe(1)
+    expect(catalog.tools).toEqual([
+      { name: 'local@demo.echo', description: 'local@demo.echo tool', source: 'plugin', scopes: 1 },
+      { name: 'read', description: 'read tool', source: 'builtin', scopes: 1 },
+      { name: 'workflow', description: 'workflow tool', source: 'builtin', scopes: 1 },
+    ])
+  })
+})
+
+describe('plugin and blacklist policies', () => {
+  it('keeps local@ plugin tools out of the list and blocks direct calls by default', async () => {
+    const tools = fakeTools({ visible: ['local@demo.echo'] })
+    const driver = driverWith({ tools: tools.tools })
+    const listed = await driver.listAgentTools({ sessionId: SESSION })
+    expect(listed.tools.map((tool) => tool.name)).not.toContain('local@demo.echo')
+    await expect(driver.callAgentTool({ name: 'local@demo.echo', sessionId: SESSION, timeoutMs: 1_000 }))
+      .rejects.toThrow(/not exposed/)
+    expect(tools.calls).toHaveLength(0)
+  })
+
+  it('allows an explicitly enabled plugin tool and denies it when also blocked', async () => {
+    const tools = fakeTools({ visible: ['local@demo.echo'] })
+    const driver = driverWith({ tools: tools.tools, config: { pluginAllow: ['local@demo.echo'] } })
+    const listed = await driver.listAgentTools({ sessionId: SESSION })
+    expect(listed.tools.map((tool) => tool.name)).toEqual(['local@demo.echo'])
+    await expect(driverWith({
+      tools: tools.tools,
+      config: { pluginDefault: 'allow', pluginAllow: ['local@demo.echo'], pluginDeny: ['local@demo.echo'] },
+    }).callAgentTool({ name: 'local@demo.echo', sessionId: SESSION, timeoutMs: 1_000 }))
+      .rejects.toThrow(/not exposed/)
+  })
+
+  it('supports built-in blacklist mode but still enforces an explicit deny', async () => {
+    const tools = fakeTools({ visible: ['workflow', 'cordis_run'] })
+    const driver = driverWith({ tools: tools.tools, config: { policy: { blacklist: true }, deny: ['cordis_run'] } })
+    const listed = await driver.listAgentTools({ sessionId: SESSION })
+    expect(listed.tools.map((tool) => tool.name)).toEqual(['workflow'])
+    await expect(driver.callAgentTool({ name: 'cordis_run', sessionId: SESSION, timeoutMs: 1_000 }))
+      .rejects.toThrow(/not exposed/)
+  })
+
+  it('keeps allow-list mode as the secure built-in default', async () => {
+    const tools = fakeTools({ visible: ['workflow'] })
+    const listed = await driverWith({ tools: tools.tools }).listAgentTools({ sessionId: SESSION })
+    expect(listed.tools).toHaveLength(0)
   })
 })
 

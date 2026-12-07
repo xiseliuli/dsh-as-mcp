@@ -83,6 +83,7 @@ export const GROUPS: readonly GroupSpec[] = [
         label: 'field.tools.agentTools',
         hint: 'field.tools.agentTools.hint',
       },
+      { kind: 'toggle', path: ['tools', 'trace'], label: 'field.tools.trace', hint: 'field.tools.trace.hint' },
       {
         kind: 'toggle',
         path: ['tools', 'usage'],
@@ -96,20 +97,18 @@ export const GROUPS: readonly GroupSpec[] = [
     title: 'group.agentTools.title',
     description: 'group.agentTools.description',
     fields: [
+      { kind: 'toggle', path: ['agentTools', 'includePluginTools'], label: 'field.agentTools.includePluginTools', hint: 'field.agentTools.includePluginTools.hint' },
+      { kind: 'toggle', path: ['agentTools', 'policy', 'blacklist'], label: 'field.agentTools.policy.blacklist', hint: 'field.agentTools.policy.blacklist.hint' },
       {
-        kind: 'list',
-        path: ['agentTools', 'allow'],
-        label: 'field.agentTools.allow',
-        hint: 'field.agentTools.allow.hint',
-        placeholder: 'read, write, bash',
+        kind: 'select', path: ['agentTools', 'pluginDefault'], label: 'field.agentTools.pluginDefault', hint: 'field.agentTools.pluginDefault.hint',
+        options: [{ value: 'deny', label: 'policy.agentTools.deny' }, { value: 'allow', label: 'policy.agentTools.allow' }],
       },
-      {
-        kind: 'list',
-        path: ['agentTools', 'deny'],
-        label: 'field.agentTools.deny',
-        hint: 'field.agentTools.deny.hint',
-        placeholder: 'bash, pwsh',
-      },
+    ],
+  },
+  {
+    id: 'skills', title: 'group.skills.title', description: 'group.skills.description',
+    fields: [
+      { kind: 'select', path: ['skills', 'default'], label: 'field.skills.default', hint: 'field.skills.default.hint', options: [{ value: 'allow', label: 'policy.skills.allow' }, { value: 'deny', label: 'policy.skills.deny' }] },
     ],
   },
   {

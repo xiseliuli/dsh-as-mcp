@@ -53,10 +53,11 @@ describe('cordis.patch.yml', () => {
     expect(config).toEqual({
       http: { enabled: true, host: '127.0.0.1', port: 8790, path: '/mcp', mountOnWebServer: false },
       auth: { token: '' },
-      tools: { workspace: true, session: true, files: true, shell: true, agentTools: true, usage: true },
+      tools: { workspace: true, session: true, files: true, shell: true, agentTools: true, trace: true, usage: true },
       // The patch spells out `agentTools` too. An empty `allow` means "keep the
       // built-in list", so the row and the schema still agree on the default.
-      agentTools: { allow: [...DEFAULT_AGENT_TOOLS.allow], deny: [] },
+      agentTools: { ...DEFAULT_AGENT_TOOLS, allow: [...DEFAULT_AGENT_TOOLS.allow], deny: [] },
+      skills: { default: 'allow', deny: [] },
       session: { agentPreset: '', provider: '', model: '', promptTimeoutMs: 900_000, scope: 'all' },
       limits: { maxReadBytes: 1_048_576, shellTimeoutMs: 120_000, agentToolTimeoutMs: 120_000 },
       approval: { policy: 'inherit', humanTimeoutMs: 120_000, guardMutations: false },

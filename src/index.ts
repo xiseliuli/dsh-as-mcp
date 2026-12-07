@@ -19,6 +19,7 @@ import { maskToken, resolveToken } from './mcp/token.js'
 import { EndpointPushes } from './mcp/push.js'
 import { EventFeeds } from './mcp/feeds.js'
 import { ApprovalBroker } from './mcp/approvals.js'
+import { installTrace } from './mcp/trace.js'
 import type { ConnectionInfo, ToolDeps } from './mcp/tools.js'
 import { installSettingsPagePolicy } from './settings.js'
 import { STATUS_ROUTE, type EndpointStatus } from './status.js'
@@ -217,6 +218,41 @@ export function apply(ctx: Context, config: unknown): void {
     pushes,
   })
   const driver = new DshDriver(ctx, getConfig, pushes)
+  // The host Skill registry can scan project/user providers. Keep its snapshot
+  // briefly cached because the settings panel polls status every few seconds.
+  let skillCatalogCache: NonNullable<EndpointStatus['skillCatalog']> | undefined
+  let skillCatalogCachedAt = 0
+  const settingsStatus = async (): Promise<EndpointStatus> => {
+    const base = status()
+    if (skillCatalogCache !== undefined && Date.now() - skillCatalogCachedAt < 30_000) {
+      return { ...base, agentToolCatalog: driver.listAgentToolCatalog(), skillCatalog: skillCatalogCache }
+    }
+    try {
+      const catalog = await driver.listSkillCatalog()
+      skillCatalogCache = {
+        skills: catalog.skills.map((skill) => ({
+          name: skill.name,
+          description: skill.description,
+          ...(skill.provider === undefined ? {} : { provider: skill.provider }),
+          ...(skill.source === undefined ? {} : { source: skill.source }),
+        })),
+        complete: catalog.complete,
+      }
+      skillCatalogCachedAt = Date.now()
+    } catch (error) {
+      skillCatalogCache = {
+        skills: [],
+        complete: false,
+        error: error instanceof Error ? error.message : String(error),
+      }
+      skillCatalogCachedAt = Date.now()
+    }
+    return { ...base, agentToolCatalog: driver.listAgentToolCatalog(), skillCatalog: skillCatalogCache }
+  }
+  // Trace waits for both optional DSH services rather than making them hard plugin dependencies.
+  ctx.inject(['tools', 'sessionQuery'], (traceCtx: Context) => {
+    traceCtx.effect(() => installTrace(traceCtx, getConfig), 'dsh-as-mcp external tool trace')
+  })
   // The push feeds read the same driver surface the tools do and publish on the
   // same push object: one event surface, two transports (modern listen streams and
   // 2025-era stateful GET streams). Started here so the collectors exist before the
@@ -452,7 +488,7 @@ export function apply(ctx: Context, config: unknown): void {
           registerStatusRoute({
             connectionFetch: connection.fetch,
             path: STATUS_ROUTE,
-            build: status,
+            build: settingsStatus,
             log,
           }),
         'dsh-as-mcp status route',

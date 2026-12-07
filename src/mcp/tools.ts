@@ -1060,9 +1060,10 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     server.registerTool(
       'session_prompt',
       {
-        title: 'Ask a DSH session to do work',
+        title: 'CORE · Run one DSH model turn',
         description:
-          'Send one user message to a DSH agent session. This is how to write code through DSH: describe the '
+          'CORE MODEL ENTRY POINT: sends a user message to a DSH agent and starts or steers a model turn, normally consuming model inference and tokens. Unlike dsh_tool_call, which runs an already-authorized tool directly without asking the model to reason or choose a tool. '
+          + 'Send one user message to a DSH agent session. This is how to write code through DSH: describe the '
           + 'task and the DSH agent runs its own tools (file edits, shell, subagents) in the session workspace, '
           + 'subject to this DSH instance\'s permission policy. By default the call waits for the turn to settle '
           + 'and returns the agent\'s final reply plus every tool call it made. Set wait=false to queue the '
@@ -2627,7 +2628,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     server.registerTool(
       'dsh_tool_list',
       {
-        title: "List this DSH instance's own agent tools",
+        title: 'Agent tool catalogue · no model turn',
         description:
           'List the tools one DSH session can run, with the same schema its own agent sees. Only the permitted '
           + 'names are shown; the rest are neither listed nor callable. A sessionId is required because DSH '
@@ -2646,7 +2647,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     server.registerTool(
       'dsh_tool_call',
       {
-        title: "Run one of this DSH instance's agent tools",
+        title: 'Direct Agent tool call · no model turn',
         description:
           'Run a tool from dsh_tool_list directly, through the same pipeline the DSH agent uses — pre-policy, '
           + 'guards, sandbox and approval all still apply — without spending a model turn to decide to call it. '

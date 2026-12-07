@@ -882,11 +882,21 @@ node ~/.dsh/profiles/desktop/node_modules/dsh-as-mcp/scripts/smoke.mjs \
       session: true
       files: true
       shell: true
-      agentTools: true
+      agentTools: true       # dsh_tool_list / dsh_tool_call：直接调用 Agent 工具，不消耗模型轮次
+      trace: true            # 记录外部工具调用轨迹，并注册 dsh_print_message
       usage: true            # session_usage + session_prompt 回复里的用量块
     agentTools:
-      allow: []              # 空：用内置白名单；非空则整体替换
-      deny: []               # 从解析后的集合里减去
+      allow: []              # 内置白名单基线
+      deny: []               # 显式禁止优先级最高
+      includePluginTools: true
+      pluginDefault: deny    # 插件工具默认禁止，可逐项启用
+      pluginAllow: []        # 单独启用的插件工具
+      pluginDeny: []         # 单独禁止的插件工具
+      policy:
+        blacklist: false     # false = 白名单模式；true = 黑名单模式
+    skills:
+      default: allow         # allow | deny，与 Agent 工具策略分开
+      deny: []               # 设置面板里的 Skill 黑名单
     session:
       agentPreset: ''        # 空：用 harness 默认
       provider: ''           # 必须和 model 成对出现
@@ -939,9 +949,11 @@ node ~/.dsh/profiles/desktop/node_modules/dsh-as-mcp/scripts/smoke.mjs \
 HTTP 客户端配置下方，面板还提供可复制的 Claude Code **stdio · channel** 配置（`npx -y dsh-as-mcp@<版本> --channel`）
 和启动命令 `claude --dangerously-load-development-channels server:dsh`，详见上文 Claude Code channel 一节。
 
-面板覆盖全部设置，包括 `agentTools.allow` 与 `agentTools.deny` 这两份名单（用逗号分隔的文本
-编辑）。它们本质是 `string[]`，所以**名字里带逗号**的工具无法在面板里表达，那种情况请改配置
-文件。
+面板提供实时 Agent 工具清单：内置工具与 `local@...` 插件工具分组标识，每项可设置为**启用 / 默认 / 禁止**。清单汇总当前存活 Agent 的注册范围；某个插件工具要等使用其预设的 Agent 创建并注册后才会出现。`agentTools.includePluginTools` 控制是否纳入插件工具，`pluginDefault` 控制插件工具默认策略，`pluginDeny` 始终优先。内置工具由 `agentTools.policy.blacklist` 决定模式：`false`（默认）为白名单模式，`true` 为黑名单模式；两种模式下显式禁止都优先。
+
+Skill 使用独立策略：`skills.default: allow | deny` 决定未勾选项的默认行为，设置面板提供完整宿主 Skill 清单与可视化黑名单，包含已屏蔽的条目，方便取消屏蔽。这是端点级全局策略，暂不与具体会话绑定。
+
+**工具调用轨迹与消息写入**开关控制追踪钩子和 `local@dsh_print_message` Agent 工具。关闭后会注销消息工具并停止记录外部工具调用事件。`session_prompt` 会被特别标示为触发模型执行一轮任务的核心入口；`dsh_tool_call` 则是直接执行已授权工具，不会先让模型理解任务或决定调用哪个工具。
 
 所有改动**即时生效**：
 
