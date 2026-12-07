@@ -1057,12 +1057,14 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       }))),
     )
 
-    server.registerTool(
+    if (enabled.session && enabled.sessionPrompt) {
+      server.registerTool(
       'session_prompt',
       {
-        title: 'Ask a DSH session to do work',
+        title: 'CORE · Speak to the DSH model (the mouth)',
         description:
-          'Send one user message to a DSH agent session. This is how to write code through DSH: describe the '
+          'CORE · THE MOUTH: speak to the DSH Agent as if you were the user. Your natural-language message is delivered to its session, then DSH sends it to its configured large model to understand, reason, plan, choose tools and decide what to do. The Agent carries out that decision and produces a final reply. This is a model turn and normally consumes inference and tokens. The final reply is written into the DSH conversation and is also returned in this MCP tool result when wait=true; these are two destinations for the same reply, not alternatives. '
+          + 'Use this when you want DSH to think and decide. It is not a direct tool execution. Describe the '
           + 'task and the DSH agent runs its own tools (file edits, shell, subagents) in the session workspace, '
           + 'subject to this DSH instance\'s permission policy. By default the call waits for the turn to settle '
           + 'and returns the agent\'s final reply plus every tool call it made. Set wait=false to queue the '
@@ -1225,7 +1227,8 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
             }),
         }))
       }),
-    )
+      )
+    }
 
     server.registerTool(
       'session_messages',
@@ -2627,7 +2630,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     server.registerTool(
       'dsh_tool_list',
       {
-        title: "List this DSH instance's own agent tools",
+        title: 'Agent tool catalogue · no model turn',
         description:
           'List the tools one DSH session can run, with the same schema its own agent sees. Only the permitted '
           + 'names are shown; the rest are neither listed nor callable. A sessionId is required because DSH '
@@ -2646,13 +2649,10 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     server.registerTool(
       'dsh_tool_call',
       {
-        title: "Run one of this DSH instance's agent tools",
+        title: 'Direct Agent tool call · the hands',
         description:
-          'Run a tool from dsh_tool_list directly, through the same pipeline the DSH agent uses — pre-policy, '
-          + 'guards, sandbox and approval all still apply — without spending a model turn to decide to call it. '
-          + 'Use dsh_tool_list first: a name that is not listed is refused. The call runs as the given '
-          + 'session agent, which is what supplies the policy. Prefer session_prompt when the task needs '
-          + 'judgement; use this for deterministic calls.',
+          'THE HANDS / FEET: execute the named DSH Agent tool directly. The caller has already decided what to do and supplies the tool name and arguments; DSH does not send a new prompt to its large model, ask it to reason, or spend a model turn choosing the tool. The tool result is returned to the MCP caller and recorded in the DSH session trace. '
+          + 'The normal DSH tool pipeline still applies — pre-policy, guards, sandbox and approval. Use dsh_tool_list first; a name that is not listed is refused. The given session supplies the Agent scope and working directory. Use session_prompt instead when you want DSH to think, choose tools and formulate an answer.',
         inputSchema: z.object({
           name: z.string().trim().min(1).describe('Tool name, exactly as dsh_tool_list reports it.'),
           args: z.record(z.string(), z.unknown()).optional()

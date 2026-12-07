@@ -53,10 +53,11 @@ describe('cordis.patch.yml', () => {
     expect(config).toEqual({
       http: { enabled: true, host: '127.0.0.1', port: 8790, path: '/mcp', mountOnWebServer: false },
       auth: { token: '' },
-      tools: { workspace: true, session: true, files: true, shell: true, agentTools: true, usage: true },
+      tools: { workspace: true, session: true, files: true, shell: true, agentTools: true, trace: true, usage: true },
       // The patch spells out `agentTools` too. An empty `allow` means "keep the
       // built-in list", so the row and the schema still agree on the default.
-      agentTools: { allow: [...DEFAULT_AGENT_TOOLS.allow], deny: [] },
+      agentTools: { ...DEFAULT_AGENT_TOOLS, allow: [...DEFAULT_AGENT_TOOLS.allow], deny: [] },
+      skills: { default: 'allow', deny: [] },
       session: { agentPreset: '', provider: '', model: '', promptTimeoutMs: 900_000, scope: 'all' },
       limits: { maxReadBytes: 1_048_576, shellTimeoutMs: 120_000, agentToolTimeoutMs: 120_000 },
       approval: { policy: 'inherit', humanTimeoutMs: 120_000, guardMutations: false },
@@ -92,6 +93,13 @@ describe('session.scope', () => {
 })
 
 describe('config loading through Cordis', () => {
+  it('drops the removed pluginDefault and keeps unlisted plugin tools on inherited policy', () => {
+    const config = normalizeConfig({ agentTools: { pluginDefault: 'deny' } })
+    expect(config.agentTools).not.toHaveProperty('pluginDefault')
+    expect(config.agentTools.pluginAllow).toEqual([])
+    expect(config.agentTools.pluginDeny).toEqual([])
+  })
+
   it('fills every section from an empty config', () => {
     const config = load({})
     expect(config.http.port).toBe(8790)
@@ -205,6 +213,11 @@ describe('the schema Cordis consumes', () => {
 })
 
 describe('normalizeConfig', () => {
+  it('enables the independent core session_prompt switch by default and honors an explicit false', () => {
+    expect(normalizeConfig({}).tools.sessionPrompt).toBe(true)
+    expect(normalizeConfig({ tools: { sessionPrompt: false } }).tools.sessionPrompt).toBe(false)
+  })
+
   it('throws ConfigValidationError carrying the individual issues', () => {
     try {
       normalizeConfig({ tools: { shell: 'yes' } })

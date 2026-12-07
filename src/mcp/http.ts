@@ -988,13 +988,15 @@ export interface ConnectionLike {
  * authorization, rather than on a bare port. `dsh_info` still reports only the
  * source, never the value.
  *
- * `build()` runs on every request, so nothing here is a cached reading, and a
- * throwing `build()` returns an empty document rather than failing the route.
+ * `build()` runs on every request and may be asynchronous. Endpoint state is
+ * refreshed per request; callers may cache expensive catalog snapshots for a
+ * bounded interval. A throwing `build()` returns an empty document rather than
+ * failing the route.
  */
 export function registerStatusRoute(input: {
   readonly connectionFetch: ConnectionFetchLike
   readonly path: string
-  readonly build: () => unknown
+  readonly build: () => unknown | Promise<unknown>
   readonly log: DshLogger
 }): () => void {
   const { connectionFetch, path, build, log } = input
@@ -1002,20 +1004,18 @@ export function registerStatusRoute(input: {
     path,
     methods: ['GET'],
     requestBody: 'buffered',
-    fetch: () => {
+    fetch: async () => {
       let body: string
       try {
-        body = JSON.stringify(build())
+        body = JSON.stringify(await build())
       } catch (error) {
         log.warn('[dsh-as-mcp] could not serialize the status payload', error)
         body = '{}'
       }
-      return Promise.resolve(
-        new Response(body, {
-          status: 200,
-          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-        }),
-      )
+      return new Response(body, {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+      })
     },
   })
   log.info(`[dsh-as-mcp] settings panel status route registered at ${path}, inside DSH's auth fence`)

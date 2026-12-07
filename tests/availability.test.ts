@@ -71,7 +71,7 @@ describe('describeToolAvailability', () => {
     expect(report.availableTools).not.toContain('shell_run')
   })
 
-  it('counts the 34-tool session group, including worktree, archive, orchestration, schedule, forge, observability and approval additions', () => {
+  it('disables all session-related tools when the session group is off, including the separately gated core prompt', () => {
     const config = allOn({ session: false })
     const report = describeToolAvailability(config.tools, FULL, config)
     const sessionTools = [
@@ -84,11 +84,20 @@ describe('describeToolAvailability', () => {
       'agent_list', 'subagent_tree', 'skill_list', 'skill_read',
       'approval_list', 'approval_decide',
     ]
-    expect(report.unavailable.map((entry) => entry.tool)).toEqual(sessionTools)
-    // 56 advertised minus the 34 session tools.
+    expect(report.unavailable.map((entry) => entry.tool)).toEqual([...sessionTools.filter((name) => name !== 'session_prompt'), 'session_prompt'])
+    // 56 advertised minus the 34 session-related tools (including the separate core prompt switch).
     expect(report.available).toBe(22)
     expect(report.availableTools).not.toContain('session_create')
     expect(report.availableTools).not.toContain('worktree_create')
+  })
+
+  it('keeps session management available when only the core session_prompt switch is off', () => {
+    const config = allOn({ sessionPrompt: false })
+    const report = describeToolAvailability(config.tools, FULL, config)
+    expect(report.availableTools).toContain('session_create')
+    expect(report.availableTools).toContain('session_list')
+    expect(report.availableTools).not.toContain('session_prompt')
+    expect(report.unavailable).toEqual([{ tool: 'session_prompt', reason: 'the core session prompt tool group is disabled (tools.sessionPrompt: false)' }])
   })
 
   it('names the missing service for a tool whose extra capability is absent', () => {

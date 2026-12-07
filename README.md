@@ -1003,11 +1003,20 @@ key named, because a silently ignored typo means your override is not being appl
       session: true
       files: true
       shell: true
-      agentTools: true       # dsh_tool_list / dsh_tool_call: run the instance's own tools
+      agentTools: true       # dsh_tool_list / dsh_tool_call: direct Agent tools, no model turn
+      trace: true            # record external tool calls; register dsh_print_message
       usage: true            # session_usage + the usage blocks in session_prompt replies
     agentTools:
-      allow: []              # empty: the built-in allow-list; non-empty replaces it
-      deny: []               # subtracted from the resolved set
+      allow: []              # built-in allow-list baseline
+      deny: []               # explicit blocks always win
+      includePluginTools: true
+      pluginAllow: []        # per-plugin-tool enable overrides
+      pluginDeny: []         # per-plugin-tool blocks; highest priority
+      policy:
+        blacklist: false     # false = built-in allow-list mode; true = built-in block-list mode
+    skills:
+      default: allow         # allow | deny, independent from Agent tool policy
+      deny: []               # visual Skill blacklist in the settings panel
     session:
       agentPreset: ''        # empty: harness default
       provider: ''           # must be paired with model
@@ -1069,9 +1078,11 @@ Below the HTTP client configuration, the panel also offers a copyable Claude Cod
 (`npx -y dsh-as-mcp@<version> --channel`) and its `claude --dangerously-load-development-channels server:dsh`
 launch command; see *Claude Code channel* above.
 
-The panel covers every setting including the `agentTools.allow` and `agentTools.deny` lists,
-which are edited as comma-separated text. Both are ordinary `string[]` values, so an entry with a
-comma in it cannot be expressed here; use the configuration file for that.
+The panel includes a live Agent tool catalogue. Built-in tools and `local@...` plugin tools are labelled separately and each can be set to **Enabled**, **Default**, or **Blocked**. The catalogue is a union of currently live Agent scopes; a plugin tool appears after an Agent using its preset has registered it. `agentTools.includePluginTools` controls whether plugin tools are included. For each plugin tool, **Default** means neither list contains its name, so it inherits the live DSH Agent scope; **Enabled** adds it to `pluginAllow`; **Blocked** adds it to `pluginDeny`, which wins. Built-in tools use `agentTools.policy.blacklist`: `false` (the default) is allow-list mode, while `true` is block-list mode. Explicit deny still wins in both modes.
+
+Skills have a separate default policy (`skills.default: allow | deny`) and a visual blacklist. The settings panel shows the host Skill catalogue, including blocked entries, so an operator can uncheck an item to restore it. This policy is endpoint-global rather than session-specific.
+
+The **Tool-call trace and message writing** switch controls the trace hook and the `local@dsh_print_message` Agent tool. Turning it off unregisters the message tool and stops writing external tool-call events. `session_prompt` is the mouth: it sends your natural-language instruction to DSH's own model to reason, plan, decide, use tools and formulate a reply. The reply is displayed in the DSH conversation and returned to the MCP caller when waiting for completion. `dsh_tool_call` is the hands and feet: the caller has already chosen the tool and arguments, so DSH executes through its normal permission and sandbox pipeline without asking the model to decide.
 
 Every change applies **live**:
 

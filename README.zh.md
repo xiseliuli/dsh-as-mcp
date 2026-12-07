@@ -28,6 +28,45 @@ Codex、另一个 DSH、CI 任务、你自己写的脚本 —— 都能驱动它
 在 DSH 界面里，跑在 DSH 沙箱中，受和你手敲一样的那套权限策略约束。agent 本身没有任何东西
 是被重新实现的。
 
+## 火灵根李长老增强版说明
+
+**主要目标：让 Web ChatGPT 远程调用你本机的 DSH 能力，把 ChatGPT 作为大脑，把 DSH 作为本地执行的手和脚。**
+
+### 给 Web ChatGPT 的推荐操作说明
+
+以下内容是面向 Web ChatGPT / MCP 客户端的**可选使用提示词示例**。它只作为文档建议，不会写入或覆盖 DSH 内置的 MCP instructions。不同用户可以根据自己的工作方式调整；仍需要 DSH 自身模型能力的用户不应照搬其中“严禁调用 `session_prompt`”的约束。
+
+```text
+DSH 是本地执行层，ChatGPT 是唯一决策大脑。使用前必须查询 dsh_tool_list 和 skill_list。
+必须直接调用 dsh_tool_call 执行工具。多步任务由 ChatGPT 自行规划并逐步调用。严禁调用 session_prompt。
+执行后验证结果。单个工具失败不代表直连通道不可用。
+```
+
+传统的远程 Agent 调用方式，往往会让本地 Agent 再启动一次自己的大模型推理。增强版提供了另一种工作模式：由 Web ChatGPT 负责理解需求、分析问题和决定下一步动作；本机的 DSH 只负责忠实执行被明确指定的工具，并把执行结果返回给 ChatGPT。
+
+### 让 DSH 只做执行，不再启动自己的模型
+
+- 可以单独关闭核心入口 **`session_prompt`**，阻止 MCP 调用方通过自然语言提示触发 DSH 自己的大模型轮次。
+- 关闭后，工作区、会话管理、文件、Shell，以及直接调用 Agent 工具等已启用能力仍可按权限使用。
+- 通过 **`dsh_tool_call`**，外部 ChatGPT 可以直接指定工具名称和参数。本机 DSH 不会再额外调用大模型来判断应该执行什么工具，而是将请求交给 DSH 自身的工具执行机制。
+- 因此可以把 DSH 部署成一个轻量的本地工具执行端：**不产生额外的 DSH 模型推理和 Token 消耗**。实际执行文件操作、命令或其他工具时，仍会占用本机相应的 CPU、内存及其他系统资源。
+
+### 可视化管理工具权限
+
+- 在插件设置面板中查看当前 Agent 可用的**内置工具和插件工具**。
+- 可以逐项设置为默认、允许或禁止，也可以批量全开、全关，或只启用带有 ⭐ 标记的原作者推荐工具。
+- 工具清单会根据当前 Agent 的实际工具范围展示；插件工具可通过独立选项纳入管理。
+- `session_prompt` 有独立的总开关，不会被工具清单中的全开、全关操作意外重新启用。
+
+### 在 DSH 聊天会话中查看远程执行轨迹
+
+- 外部 MCP 客户端直接调用 Agent 工具时，可以把这次远程调用记录到对应的 DSH 会话中。
+- 会话轨迹包含工具调用、工具名称、参数，以及成功结果或失败信息；在 DSH 会话界面中可以追踪远程请求实际执行了什么。
+- 多次连续的远程工具调用可以记录在同一个会话轮次和步骤中，避免每次调用都变成互不相关的孤立记录。
+- 轨迹记录功能可以独立开关；关闭后停止记录，并且不再提供用于写入外部消息的 `dsh_print_message` 工具。
+
+**一句话概括：Web ChatGPT 负责思考和决策，dsh-as-mcp 负责把决策安全地交给本机 DSH 工具执行，并把真实执行轨迹带回 DSH 会话。**
+
 ## 工作原理
 
 ```mermaid
@@ -882,11 +921,20 @@ node ~/.dsh/profiles/desktop/node_modules/dsh-as-mcp/scripts/smoke.mjs \
       session: true
       files: true
       shell: true
-      agentTools: true
+      agentTools: true       # dsh_tool_list / dsh_tool_call：直接调用 Agent 工具，不消耗模型轮次
+      trace: true            # 记录外部工具调用轨迹，并注册 dsh_print_message
       usage: true            # session_usage + session_prompt 回复里的用量块
     agentTools:
-      allow: []              # 空：用内置白名单；非空则整体替换
-      deny: []               # 从解析后的集合里减去
+      allow: []              # 内置白名单基线
+      deny: []               # 显式禁止优先级最高
+      includePluginTools: true
+      pluginAllow: []        # 单独启用的插件工具
+      pluginDeny: []         # 单独禁止的插件工具
+      policy:
+        blacklist: false     # false = 白名单模式；true = 黑名单模式
+    skills:
+      default: allow         # allow | deny，与 Agent 工具策略分开
+      deny: []               # 设置面板里的 Skill 黑名单
     session:
       agentPreset: ''        # 空：用 harness 默认
       provider: ''           # 必须和 model 成对出现
@@ -939,9 +987,11 @@ node ~/.dsh/profiles/desktop/node_modules/dsh-as-mcp/scripts/smoke.mjs \
 HTTP 客户端配置下方，面板还提供可复制的 Claude Code **stdio · channel** 配置（`npx -y dsh-as-mcp@<版本> --channel`）
 和启动命令 `claude --dangerously-load-development-channels server:dsh`，详见上文 Claude Code channel 一节。
 
-面板覆盖全部设置，包括 `agentTools.allow` 与 `agentTools.deny` 这两份名单（用逗号分隔的文本
-编辑）。它们本质是 `string[]`，所以**名字里带逗号**的工具无法在面板里表达，那种情况请改配置
-文件。
+面板提供实时 Agent 工具清单：内置工具与 `local@...` 插件工具分组标识，每项可设置为**启用 / 默认 / 禁止**。清单汇总当前存活 Agent 的注册范围；某个插件工具要等使用其预设的 Agent 创建并注册后才会出现。`agentTools.includePluginTools` 控制是否纳入插件工具。每个插件工具的**默认**状态表示名字不在两个名单中，直接沿用当前 DSH Agent 权限；**启用**加入 `pluginAllow` 白名单；**禁止**加入 `pluginDeny` 黑名单，禁止优先。内置工具由 `agentTools.policy.blacklist` 决定模式：`false`（默认）为白名单模式，`true` 为黑名单模式；两种模式下显式禁止都优先。
+
+Skill 使用独立策略：`skills.default: allow | deny` 决定未勾选项的默认行为，设置面板提供完整宿主 Skill 清单与可视化黑名单，包含已屏蔽的条目，方便取消屏蔽。这是端点级全局策略，暂不与具体会话绑定。
+
+**工具调用轨迹与消息写入**开关控制追踪钩子和 `local@dsh_print_message` Agent 工具。关闭后会注销消息工具并停止记录外部工具调用事件。`session_prompt` 是嘴巴：把自然语言指令送给 DSH 自己的大模型思考、规划、决策、调用工具并生成答复；答复显示在 DSH 对话框中，等待完成时也会返回给 MCP 调用方。`dsh_tool_call` 是手脚：调用方已经选好工具并提供参数，DSH 直接通过自身权限和沙箱流程执行，不再让大模型参与决策。
 
 所有改动**即时生效**：
 
