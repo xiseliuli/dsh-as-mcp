@@ -176,6 +176,20 @@ describe('MCP Streamable HTTP endpoint', () => {
     expect(names).not.toContain('shell_run')
   })
 
+  it('hides only session_prompt when its dedicated master switch is off', async () => {
+    const own = await boot(stubDriver(), testConfig({ sessionPrompt: false }))
+    try {
+      const response = await rpc(own.url, { jsonrpc: '2.0', id: 21, method: 'tools/list', params: {} })
+      const body = (await readJsonRpc(response, 21)) as { result?: { tools?: { name: string }[] } }
+      const names = (body.result?.tools ?? []).map((tool) => tool.name)
+      expect(names).not.toContain('session_prompt')
+      expect(names).toContain('session_create')
+      expect(names).toContain('session_list')
+    } finally {
+      await own.stop()
+    }
+  })
+
   it('calls a tool and returns its JSON payload', async () => {
     const { isError, text } = await callTool(url, 'dsh_info', {})
     expect(isError).toBe(false)
@@ -669,7 +683,7 @@ describe('MCP Streamable HTTP endpoint', () => {
       ],
       session: [
         'session_create', 'worktree_create', 'worktree_restore', 'session_search', 'session_status', 'session_list',
-        'session_prompt', 'session_messages', 'session_tool_result', 'session_queue', 'session_cancel',
+        'session_messages', 'session_tool_result', 'session_queue', 'session_cancel',
         'session_fork', 'session_rename', 'session_set_model', 'session_archive', 'session_unarchive',
         'session_pin', 'session_unpin', 'session_command_list', 'session_command', 'session_goal',
         'schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit',
@@ -680,10 +694,11 @@ describe('MCP Streamable HTTP endpoint', () => {
       files: ['file_read', 'file_read_image', 'file_write', 'file_edit', 'file_list', 'file_delete', 'file_move'],
       shell: ['shell_run', 'shell_start', 'shell_output', 'shell_kill', 'shell_list'],
       agentTools: ['dsh_tool_list', 'dsh_tool_call'],
+      sessionPrompt: ['session_prompt'],
       usage: ['session_usage'],
     }
     const allOn = {
-      workspace: true, session: true, files: true, shell: true, agentTools: true, usage: true,
+      workspace: true, session: true, sessionPrompt: true, files: true, shell: true, agentTools: true, usage: true,
     }
 
     const full = await boot(stubDriver(), testConfig(allOn))

@@ -42,7 +42,7 @@ const GROUP_TOOLS: Record<keyof ToolToggles, readonly string[]> = {
   ],
   session: [
     'session_create', 'worktree_create', 'worktree_restore', 'session_search', 'session_status', 'session_list',
-    'session_prompt', 'session_messages', 'session_tool_result', 'session_queue', 'session_cancel', 'session_fork',
+    'session_messages', 'session_tool_result', 'session_queue', 'session_cancel', 'session_fork',
     'session_rename', 'session_set_model', 'session_archive', 'session_unarchive', 'session_pin', 'session_unpin',
     'session_command_list', 'session_command', 'session_goal',
     'schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit',
@@ -53,6 +53,7 @@ const GROUP_TOOLS: Record<keyof ToolToggles, readonly string[]> = {
   files: ['file_read', 'file_read_image', 'file_write', 'file_edit', 'file_list', 'file_delete', 'file_move'],
   shell: ['shell_run', 'shell_start', 'shell_output', 'shell_kill', 'shell_list'],
   agentTools: ['dsh_tool_list', 'dsh_tool_call'],
+  sessionPrompt: ['session_prompt'],
   trace: [],
   usage: ['session_usage'],
 }
@@ -64,6 +65,7 @@ const GROUP_LABEL: Record<keyof ToolToggles, string> = {
   files: 'files',
   shell: 'shell',
   agentTools: 'agent tools',
+  sessionPrompt: 'core session prompt',
   trace: 'tool-call trace',
   usage: 'usage',
 }
@@ -181,9 +183,15 @@ export function describeToolAvailability(
   const availableTools: string[] = ['dsh_info']
 
   for (const [group, tools] of Object.entries(GROUP_TOOLS) as [keyof ToolToggles, readonly string[]][]) {
-    if (enabled[group] !== true) {
+    const groupEnabled = group === 'sessionPrompt'
+      ? enabled.session === true && enabled.sessionPrompt === true
+      : enabled[group] === true
+    if (!groupEnabled) {
       for (const tool of tools) {
-        unavailable.push({ tool, reason: `the ${GROUP_LABEL[group]} tool group is disabled (tools.${group}: false)` })
+        const reason = group === 'sessionPrompt' && enabled.session !== true
+          ? 'the session tool group is disabled (tools.session: false)'
+          : `the ${GROUP_LABEL[group]} tool group is disabled (tools.${group}: false)`
+        unavailable.push({ tool, reason })
       }
       continue
     }

@@ -275,7 +275,7 @@ export function testConfig(overrides: Partial<Config['tools']> = {}, port = 0): 
   return {
     http: { enabled: true, host: '127.0.0.1', port, path: '/mcp', mountOnWebServer: false },
     auth: { token: TOKEN },
-    tools: { workspace: true, session: true, files: true, shell: false, agentTools: false, trace: true, usage: false, ...overrides },
+    tools: { workspace: true, session: true, sessionPrompt: true, files: true, shell: false, agentTools: false, trace: true, usage: false, ...overrides },
     agentTools: { ...DEFAULT_AGENT_TOOLS, allow: [...DEFAULT_AGENT_TOOLS.allow], deny: [...DEFAULT_AGENT_TOOLS.deny], pluginAllow: [], pluginDeny: [] },
     skills: { default: 'allow', deny: [] },
     session: { agentPreset: '', provider: '', model: '', promptTimeoutMs: 1000, scope: 'all' },

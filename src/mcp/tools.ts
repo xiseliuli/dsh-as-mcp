@@ -1057,7 +1057,8 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       }))),
     )
 
-    server.registerTool(
+    if (enabled.session && enabled.sessionPrompt) {
+      server.registerTool(
       'session_prompt',
       {
         title: 'CORE · Speak to the DSH model (the mouth)',
@@ -1226,7 +1227,8 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
             }),
         }))
       }),
-    )
+      )
+    }
 
     server.registerTool(
       'session_messages',

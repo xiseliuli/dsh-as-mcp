@@ -75,6 +75,7 @@ export const GROUPS: readonly GroupSpec[] = [
     fields: [
       { kind: 'toggle', path: ['tools', 'workspace'], label: 'field.tools.workspace', hint: 'field.tools.workspace.hint' },
       { kind: 'toggle', path: ['tools', 'session'], label: 'field.tools.session', hint: 'field.tools.session.hint' },
+      { kind: 'toggle', path: ['tools', 'sessionPrompt'], label: 'field.tools.sessionPrompt', hint: 'field.tools.sessionPrompt.hint' },
       { kind: 'toggle', path: ['tools', 'files'], label: 'field.tools.files', hint: 'field.tools.files.hint' },
       { kind: 'toggle', path: ['tools', 'shell'], label: 'field.tools.shell', hint: 'field.tools.shell.hint' },
       {
@@ -94,7 +95,7 @@ export const GROUPS: readonly GroupSpec[] = [
   },
   {
     id: 'agentTools',
-    title: 'group.agentTools.title',
+    title: 'group.agentTools.optionsTitle',
     description: 'group.agentTools.description',
     fields: [
       { kind: 'toggle', path: ['agentTools', 'includePluginTools'], label: 'field.agentTools.includePluginTools', hint: 'field.agentTools.includePluginTools.hint' },

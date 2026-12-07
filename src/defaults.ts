@@ -37,6 +37,7 @@ export const DEFAULT_AUTH = { token: '' } as const satisfies AuthConfig
 export const DEFAULT_TOOLS = {
   workspace: true,
   session: true,
+  sessionPrompt: true,
   files: true,
   shell: true,
   agentTools: true,

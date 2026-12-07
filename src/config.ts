@@ -79,8 +79,10 @@ export interface AuthConfig {
 export interface ToolToggles {
   /** `workspace_create`, `workspace_list`. */
   workspace: boolean
-  /** `session_create`, `session_list`, `session_prompt`, `session_messages`, `session_cancel`. */
+  /** `session_create`, `session_list`, `session_messages`, `session_cancel`, etc. */
   session: boolean
+  /** The core model-invoking mouth. Independent emergency shutoff; defaults enabled. */
+  sessionPrompt: boolean
   /** `file_read`, `file_write`, `file_list`. */
   files: boolean
   /** `shell_run`. */
@@ -399,7 +401,7 @@ export function normalizeConfig(input: unknown = {}): Config {
   rejectUnknown(auth, ['token'], 'auth', issues)
 
   const tools = section(root, 'tools', 'tools', issues)
-  rejectUnknown(tools, ['workspace', 'session', 'files', 'shell', 'agentTools', 'trace', 'usage'], 'tools', issues)
+  rejectUnknown(tools, ['workspace', 'session', 'sessionPrompt', 'files', 'shell', 'agentTools', 'trace', 'usage'], 'tools', issues)
 
   const agentTools = section(root, 'agentTools', 'agentTools', issues)
   // pluginDefault was removed: an unlisted plugin tool now inherits the live DSH Agent scope.
@@ -436,6 +438,7 @@ export function normalizeConfig(input: unknown = {}): Config {
     tools: {
       workspace: bool(tools, 'workspace', fallback.tools.workspace, 'tools', issues),
       session: bool(tools, 'session', fallback.tools.session, 'tools', issues),
+      sessionPrompt: bool(tools, 'sessionPrompt', fallback.tools.sessionPrompt, 'tools', issues),
       files: bool(tools, 'files', fallback.tools.files, 'tools', issues),
       shell: bool(tools, 'shell', fallback.tools.shell, 'tools', issues),
       agentTools: bool(tools, 'agentTools', fallback.tools.agentTools, 'tools', issues),
@@ -522,7 +525,9 @@ export const Config = Schema.object({
     workspace: Schema.boolean().default(DEFAULT_TOOLS.workspace).volatile()
       .description('Expose workspace_create and workspace_list.'),
     session: Schema.boolean().default(DEFAULT_TOOLS.session).volatile()
-      .description('Expose the session tools, which drive a DSH agent.'),
+      .description('Expose session management and control tools.'),
+    sessionPrompt: Schema.boolean().default(DEFAULT_TOOLS.sessionPrompt).volatile()
+      .description('Expose session_prompt, the core model-invoking entry point. Disable this as an emergency shutoff without disabling session management.'),
     files: Schema.boolean().default(DEFAULT_TOOLS.files).volatile()
       .description('Expose file_read, file_write, and file_list.'),
     shell: Schema.boolean().default(DEFAULT_TOOLS.shell).volatile()

@@ -213,6 +213,11 @@ describe('the schema Cordis consumes', () => {
 })
 
 describe('normalizeConfig', () => {
+  it('enables the independent core session_prompt switch by default and honors an explicit false', () => {
+    expect(normalizeConfig({}).tools.sessionPrompt).toBe(true)
+    expect(normalizeConfig({ tools: { sessionPrompt: false } }).tools.sessionPrompt).toBe(false)
+  })
+
   it('throws ConfigValidationError carrying the individual issues', () => {
     try {
       normalizeConfig({ tools: { shell: 'yes' } })

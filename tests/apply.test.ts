@@ -73,7 +73,7 @@ function pluginConfig(overrides: {
       mountOnWebServer: overrides.mountOnWebServer ?? false,
     },
     auth: { token: overrides.token ?? TOKEN },
-    tools: { workspace: true, session: true, files: true, shell: true, agentTools: true, trace: true, usage: true, ...overrides.tools },
+    tools: { workspace: true, session: true, sessionPrompt: true, files: true, shell: true, agentTools: true, trace: true, usage: true, ...overrides.tools },
     agentTools: { ...DEFAULT_AGENT_TOOLS, allow: [...DEFAULT_AGENT_TOOLS.allow], deny: [...DEFAULT_AGENT_TOOLS.deny], pluginAllow: [], pluginDeny: [] },
     skills: { default: 'allow', deny: [] },
     session: { agentPreset: '', provider: '', model: '', promptTimeoutMs: 500, scope: 'all' },
