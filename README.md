@@ -1010,7 +1010,6 @@ key named, because a silently ignored typo means your override is not being appl
       allow: []              # built-in allow-list baseline
       deny: []               # explicit blocks always win
       includePluginTools: true
-      pluginDefault: deny    # plugin tools are opt-in unless changed here
       pluginAllow: []        # per-plugin-tool enable overrides
       pluginDeny: []         # per-plugin-tool blocks; highest priority
       policy:
@@ -1079,11 +1078,11 @@ Below the HTTP client configuration, the panel also offers a copyable Claude Cod
 (`npx -y dsh-as-mcp@<version> --channel`) and its `claude --dangerously-load-development-channels server:dsh`
 launch command; see *Claude Code channel* above.
 
-The panel includes a live Agent tool catalogue. Built-in tools and `local@...` plugin tools are labelled separately and each can be set to **Enabled**, **Default**, or **Blocked**. The catalogue is a union of currently live Agent scopes; a plugin tool appears after an Agent using its preset has registered it. `agentTools.includePluginTools` controls whether plugin tools are admitted, `pluginDefault` controls their default, and `pluginDeny` always wins. Built-in tools use `agentTools.policy.blacklist`: `false` (the default) is allow-list mode, while `true` is block-list mode. Explicit deny still wins in both modes.
+The panel includes a live Agent tool catalogue. Built-in tools and `local@...` plugin tools are labelled separately and each can be set to **Enabled**, **Default**, or **Blocked**. The catalogue is a union of currently live Agent scopes; a plugin tool appears after an Agent using its preset has registered it. `agentTools.includePluginTools` controls whether plugin tools are included. For each plugin tool, **Default** means neither list contains its name, so it inherits the live DSH Agent scope; **Enabled** adds it to `pluginAllow`; **Blocked** adds it to `pluginDeny`, which wins. Built-in tools use `agentTools.policy.blacklist`: `false` (the default) is allow-list mode, while `true` is block-list mode. Explicit deny still wins in both modes.
 
 Skills have a separate default policy (`skills.default: allow | deny`) and a visual blacklist. The settings panel shows the host Skill catalogue, including blocked entries, so an operator can uncheck an item to restore it. This policy is endpoint-global rather than session-specific.
 
-The **Tool-call trace and message writing** switch controls the trace hook and the `local@dsh_print_message` Agent tool. Turning it off unregisters the message tool and stops writing external tool-call events. The `session_prompt` entry is highlighted as the model-turn entry point; `dsh_tool_call` instead executes an already-authorized tool directly and does not ask the model to reason or choose a tool.
+The **Tool-call trace and message writing** switch controls the trace hook and the `local@dsh_print_message` Agent tool. Turning it off unregisters the message tool and stops writing external tool-call events. `session_prompt` is the mouth: it sends your natural-language instruction to DSH's own model to reason, plan, decide, use tools and formulate a reply. The reply is displayed in the DSH conversation and returned to the MCP caller when waiting for completion. `dsh_tool_call` is the hands and feet: the caller has already chosen the tool and arguments, so DSH executes through its normal permission and sandbox pipeline without asking the model to decide.
 
 Every change applies **live**:
 

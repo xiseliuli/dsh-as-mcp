@@ -150,7 +150,7 @@ function driverWith(input: {
   tools?: unknown
   resolveAgent?: (sessionId: string) => Promise<unknown>
   config?: Partial<Config['tools']> & {
-    allow?: string[]; deny?: string[]; includePluginTools?: boolean; pluginDefault?: 'allow' | 'deny';
+    allow?: string[]; deny?: string[]; includePluginTools?: boolean;
     pluginAllow?: string[]; pluginDeny?: string[]; policy?: { blacklist?: boolean }
   }
 } = {}): DshDriver {
@@ -176,7 +176,6 @@ function driverWith(input: {
       allow: input.config?.allow ?? [...DEFAULT_AGENT_TOOLS.allow],
       deny: input.config?.deny ?? [],
       includePluginTools: input.config?.includePluginTools ?? true,
-      pluginDefault: input.config?.pluginDefault ?? 'deny',
       pluginAllow: input.config?.pluginAllow ?? [],
       pluginDeny: input.config?.pluginDeny ?? [],
       policy: { blacklist: input.config?.policy?.blacklist ?? false },
@@ -386,14 +385,13 @@ describe('agent tool catalog', () => {
 })
 
 describe('plugin and blacklist policies', () => {
-  it('keeps local@ plugin tools out of the list and blocks direct calls by default', async () => {
+  it('passes unlisted local@ plugin tools through to the DSH Agent scope', async () => {
     const tools = fakeTools({ visible: ['local@demo.echo'] })
     const driver = driverWith({ tools: tools.tools })
     const listed = await driver.listAgentTools({ sessionId: SESSION })
-    expect(listed.tools.map((tool) => tool.name)).not.toContain('local@demo.echo')
-    await expect(driver.callAgentTool({ name: 'local@demo.echo', sessionId: SESSION, timeoutMs: 1_000 }))
-      .rejects.toThrow(/not exposed/)
-    expect(tools.calls).toHaveLength(0)
+    expect(listed.tools.map((tool) => tool.name)).toContain('local@demo.echo')
+    await driver.callAgentTool({ name: 'local@demo.echo', sessionId: SESSION, timeoutMs: 1_000 })
+    expect(tools.calls).toHaveLength(1)
   })
 
   it('allows an explicitly enabled plugin tool and denies it when also blocked', async () => {
@@ -403,7 +401,7 @@ describe('plugin and blacklist policies', () => {
     expect(listed.tools.map((tool) => tool.name)).toEqual(['local@demo.echo'])
     await expect(driverWith({
       tools: tools.tools,
-      config: { pluginDefault: 'allow', pluginAllow: ['local@demo.echo'], pluginDeny: ['local@demo.echo'] },
+      config: { pluginAllow: ['local@demo.echo'], pluginDeny: ['local@demo.echo'] },
     }).callAgentTool({ name: 'local@demo.echo', sessionId: SESSION, timeoutMs: 1_000 }))
       .rejects.toThrow(/not exposed/)
   })

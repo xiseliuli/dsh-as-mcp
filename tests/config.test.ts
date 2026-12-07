@@ -93,6 +93,13 @@ describe('session.scope', () => {
 })
 
 describe('config loading through Cordis', () => {
+  it('drops the removed pluginDefault and keeps unlisted plugin tools on inherited policy', () => {
+    const config = normalizeConfig({ agentTools: { pluginDefault: 'deny' } })
+    expect(config.agentTools).not.toHaveProperty('pluginDefault')
+    expect(config.agentTools.pluginAllow).toEqual([])
+    expect(config.agentTools.pluginDeny).toEqual([])
+  })
+
   it('fills every section from an empty config', () => {
     const config = load({})
     expect(config.http.port).toBe(8790)

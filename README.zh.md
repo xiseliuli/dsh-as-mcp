@@ -889,7 +889,6 @@ node ~/.dsh/profiles/desktop/node_modules/dsh-as-mcp/scripts/smoke.mjs \
       allow: []              # 内置白名单基线
       deny: []               # 显式禁止优先级最高
       includePluginTools: true
-      pluginDefault: deny    # 插件工具默认禁止，可逐项启用
       pluginAllow: []        # 单独启用的插件工具
       pluginDeny: []         # 单独禁止的插件工具
       policy:
@@ -949,11 +948,11 @@ node ~/.dsh/profiles/desktop/node_modules/dsh-as-mcp/scripts/smoke.mjs \
 HTTP 客户端配置下方，面板还提供可复制的 Claude Code **stdio · channel** 配置（`npx -y dsh-as-mcp@<版本> --channel`）
 和启动命令 `claude --dangerously-load-development-channels server:dsh`，详见上文 Claude Code channel 一节。
 
-面板提供实时 Agent 工具清单：内置工具与 `local@...` 插件工具分组标识，每项可设置为**启用 / 默认 / 禁止**。清单汇总当前存活 Agent 的注册范围；某个插件工具要等使用其预设的 Agent 创建并注册后才会出现。`agentTools.includePluginTools` 控制是否纳入插件工具，`pluginDefault` 控制插件工具默认策略，`pluginDeny` 始终优先。内置工具由 `agentTools.policy.blacklist` 决定模式：`false`（默认）为白名单模式，`true` 为黑名单模式；两种模式下显式禁止都优先。
+面板提供实时 Agent 工具清单：内置工具与 `local@...` 插件工具分组标识，每项可设置为**启用 / 默认 / 禁止**。清单汇总当前存活 Agent 的注册范围；某个插件工具要等使用其预设的 Agent 创建并注册后才会出现。`agentTools.includePluginTools` 控制是否纳入插件工具。每个插件工具的**默认**状态表示名字不在两个名单中，直接沿用当前 DSH Agent 权限；**启用**加入 `pluginAllow` 白名单；**禁止**加入 `pluginDeny` 黑名单，禁止优先。内置工具由 `agentTools.policy.blacklist` 决定模式：`false`（默认）为白名单模式，`true` 为黑名单模式；两种模式下显式禁止都优先。
 
 Skill 使用独立策略：`skills.default: allow | deny` 决定未勾选项的默认行为，设置面板提供完整宿主 Skill 清单与可视化黑名单，包含已屏蔽的条目，方便取消屏蔽。这是端点级全局策略，暂不与具体会话绑定。
 
-**工具调用轨迹与消息写入**开关控制追踪钩子和 `local@dsh_print_message` Agent 工具。关闭后会注销消息工具并停止记录外部工具调用事件。`session_prompt` 会被特别标示为触发模型执行一轮任务的核心入口；`dsh_tool_call` 则是直接执行已授权工具，不会先让模型理解任务或决定调用哪个工具。
+**工具调用轨迹与消息写入**开关控制追踪钩子和 `local@dsh_print_message` Agent 工具。关闭后会注销消息工具并停止记录外部工具调用事件。`session_prompt` 是嘴巴：把自然语言指令送给 DSH 自己的大模型思考、规划、决策、调用工具并生成答复；答复显示在 DSH 对话框中，等待完成时也会返回给 MCP 调用方。`dsh_tool_call` 是手脚：调用方已经选好工具并提供参数，DSH 直接通过自身权限和沙箱流程执行，不再让大模型参与决策。
 
 所有改动**即时生效**：
 

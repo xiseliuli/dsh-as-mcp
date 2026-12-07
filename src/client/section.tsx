@@ -475,7 +475,7 @@ function StdioChannelConfig({ t, url, token }: { t(key: string): string; url: st
 /** Visual catalogue of built-in and plugin tools, with a three-state policy per name. */
 function AgentToolCatalog({
   t, tools, agentsScanned, includePluginTools, blacklist, builtinAllow, builtinDeny,
-  pluginDefault, pluginAllow, pluginDeny, disabled, onModeChange,
+  pluginAllow, pluginDeny, disabled, onModeChange,
 }: {
   t(key: string): string
   tools: readonly { name: string; description: string; source: 'builtin' | 'plugin'; scopes: number }[]
@@ -484,7 +484,6 @@ function AgentToolCatalog({
   blacklist: boolean
   builtinAllow: readonly string[]
   builtinDeny: readonly string[]
-  pluginDefault: 'allow' | 'deny'
   pluginAllow: readonly string[]
   pluginDeny: readonly string[]
   disabled: boolean
@@ -505,15 +504,16 @@ function AgentToolCatalog({
             const plugin = tool.source === 'plugin'
             const allowed = plugin ? pluginAllow : builtinAllow
             const denied = plugin ? pluginDeny : builtinDeny
-            const defaultPolicy = plugin
-              ? pluginDefault
-              : blacklist || (defaultAllowList && DEFAULT_AGENT_TOOLS.allow.includes(tool.name)) ? 'allow' : 'deny'
+            const defaultPolicy = !plugin && (blacklist || (defaultAllowList && DEFAULT_AGENT_TOOLS.allow.includes(tool.name))) ? 'allow' : 'deny'
             const isBaselineAllowed = !plugin && !blacklist && defaultAllowList && DEFAULT_AGENT_TOOLS.allow.includes(tool.name)
             const mode = denied.includes(tool.name)
               ? 'deny'
-              : allowed.includes(tool.name) && !isBaselineAllowed && defaultPolicy !== 'allow'
+              : allowed.includes(tool.name) && (plugin || !isBaselineAllowed && defaultPolicy !== 'allow')
                 ? 'allow'
                 : 'default'
+            const defaultLabel = plugin
+              ? 'policy.agentTools.inherit'
+              : defaultPolicy === 'allow' ? 'policy.allow' : 'policy.deny'
             return (
               <label className="dshmcp_row" key={tool.name}>
                 <span className="dshmcp_rowMain">
@@ -524,7 +524,7 @@ function AgentToolCatalog({
                 </span>
                 <span className="dshmcp_control">
                   <select className="dshmcp_input" value={mode} disabled={disabled} onChange={(event) => onModeChange(tool.name, tool.source, event.target.value as 'default' | 'allow' | 'deny')}>
-                    <option value="default">{t('policy.default')} ({t(defaultPolicy === 'allow' ? 'policy.allow' : 'policy.deny')})</option>
+                    <option value="default">{t('policy.default')} ({t(defaultLabel)})</option>
                     <option value="allow">{t('policy.allow')}</option>
                     <option value="deny">{t('policy.block')}</option>
                   </select>
@@ -730,7 +730,6 @@ export function McpSection({ t, store, tokenFile, heading }: SectionProps) {
         blacklist={readPath(value, ['agentTools', 'policy', 'blacklist']) === true}
         builtinAllow={Array.isArray(readPath(value, ['agentTools', 'allow'])) ? readPath(value, ['agentTools', 'allow']) as string[] : [...DEFAULT_AGENT_TOOLS.allow]}
         builtinDeny={Array.isArray(readPath(value, ['agentTools', 'deny'])) ? readPath(value, ['agentTools', 'deny']) as string[] : []}
-        pluginDefault={readPath(value, ['agentTools', 'pluginDefault']) === 'allow' ? 'allow' : 'deny'}
         pluginAllow={Array.isArray(readPath(value, ['agentTools', 'pluginAllow'])) ? readPath(value, ['agentTools', 'pluginAllow']) as string[] : []}
         pluginDeny={Array.isArray(readPath(value, ['agentTools', 'pluginDeny'])) ? readPath(value, ['agentTools', 'pluginDeny']) as string[] : []}
         disabled={!writable}

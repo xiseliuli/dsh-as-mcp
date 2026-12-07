@@ -108,9 +108,10 @@ export interface ToolToggles {
 /**
  * Which of the harness's own tools `dsh_tool_call` may invoke.
  *
- * Built-in tools use the allow-list baseline by default; plugin tools use their
- * own default and explicit choices. Listing and execution share the same check,
- * so a caller cannot discover a tool it may not call.
+ * Built-in tools use the configured allow-list or block-list mode. Plugin tools
+ * inherit the DSH Agent scope unless explicitly blocked; an explicit allow entry
+ * records an operator choice without bypassing the Agent's own scope. Listing
+ * and execution share the same check.
  */
 export interface AgentToolsConfig {
   /** Existing built-in tool allow-list. A non-empty list replaces the shipped built-in defaults. */
@@ -119,9 +120,7 @@ export interface AgentToolsConfig {
   deny: string[]
   /** Include tools registered by other plugins in the catalog considered by this endpoint. */
   includePluginTools: boolean
-  /** Fallback for plugin tools without an explicit per-tool choice. Secure default: deny. */
-  pluginDefault: 'allow' | 'deny'
-  /** Explicitly enabled plugin tool names; overrides pluginDefault unless also denied. */
+  /** Plugin tools explicitly enabled in the endpoint policy; does not bypass the Agent scope. */
   pluginAllow: string[]
   /** Explicitly blocked plugin tool names; deny takes precedence over every other choice. */
   pluginDeny: string[]
@@ -403,6 +402,8 @@ export function normalizeConfig(input: unknown = {}): Config {
   rejectUnknown(tools, ['workspace', 'session', 'files', 'shell', 'agentTools', 'trace', 'usage'], 'tools', issues)
 
   const agentTools = section(root, 'agentTools', 'agentTools', issues)
+  // pluginDefault was removed: an unlisted plugin tool now inherits the live DSH Agent scope.
+  // Accept the legacy key during migration but deliberately ignore its old fallback behavior.
   rejectUnknown(agentTools, ['allow', 'deny', 'includePluginTools', 'pluginDefault', 'pluginAllow', 'pluginDeny', 'policy'], 'agentTools', issues)
   const agentToolsPolicy = section(agentTools, 'policy', 'agentTools.policy', issues)
   rejectUnknown(agentToolsPolicy, ['blacklist'], 'agentTools.policy', issues)
@@ -450,7 +451,6 @@ export function normalizeConfig(input: unknown = {}): Config {
       })(),
       deny: stringArray(agentTools, 'deny', fallback.agentTools.deny, 'agentTools', issues),
       includePluginTools: bool(agentTools, 'includePluginTools', fallback.agentTools.includePluginTools, 'agentTools', issues),
-      pluginDefault: oneOf(agentTools, 'pluginDefault', ['allow', 'deny'] as const, fallback.agentTools.pluginDefault, 'agentTools', issues),
       pluginAllow: stringArray(agentTools, 'pluginAllow', fallback.agentTools.pluginAllow, 'agentTools', issues),
       pluginDeny: stringArray(agentTools, 'pluginDeny', fallback.agentTools.pluginDeny, 'agentTools', issues),
       policy: {
@@ -541,10 +541,8 @@ export const Config = Schema.object({
       .description('Built-in tools explicitly blocked. Deny always wins in both allow-list and blacklist modes.'),
     includePluginTools: Schema.boolean().default(DEFAULT_AGENT_TOOLS.includePluginTools).volatile()
       .description('Include tools registered by other plugins in the selectable catalog.'),
-    pluginDefault: Schema.union([Schema.const('allow'), Schema.const('deny')]).default(DEFAULT_AGENT_TOOLS.pluginDefault).volatile()
-      .description('Default policy for plugin tools without an explicit choice; deny is safer.'),
     pluginAllow: Schema.array(Schema.string()).default([...DEFAULT_AGENT_TOOLS.pluginAllow]).volatile()
-      .description('Plugin tools explicitly enabled, even when pluginDefault is deny.'),
+      .description('Plugin tools explicitly enabled at the endpoint layer; the DSH Agent scope still applies.'),
     pluginDeny: Schema.array(Schema.string()).default([...DEFAULT_AGENT_TOOLS.pluginDeny]).volatile()
       .description('Plugin tools explicitly blocked. This deny list always wins.'),
     policy: Schema.object({

@@ -99,10 +99,6 @@ export const GROUPS: readonly GroupSpec[] = [
     fields: [
       { kind: 'toggle', path: ['agentTools', 'includePluginTools'], label: 'field.agentTools.includePluginTools', hint: 'field.agentTools.includePluginTools.hint' },
       { kind: 'toggle', path: ['agentTools', 'policy', 'blacklist'], label: 'field.agentTools.policy.blacklist', hint: 'field.agentTools.policy.blacklist.hint' },
-      {
-        kind: 'select', path: ['agentTools', 'pluginDefault'], label: 'field.agentTools.pluginDefault', hint: 'field.agentTools.pluginDefault.hint',
-        options: [{ value: 'deny', label: 'policy.agentTools.deny' }, { value: 'allow', label: 'policy.agentTools.allow' }],
-      },
     ],
   },
   {

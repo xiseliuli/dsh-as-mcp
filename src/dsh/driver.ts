@@ -5887,8 +5887,11 @@ export class DshDriver {
   private isAgentToolAllowed(name: string): boolean {
     const policy = this.config.agentTools
     if (name.startsWith('local@')) {
+      // Unlisted plugin tools are passed through to the DSH Agent's own scope.
+      // pluginAllow records an explicit operator choice in the UI/config, but never
+      // widens that scope; pluginDeny is the endpoint's additional hard block.
       if (!policy.includePluginTools || policy.pluginDeny.includes(name)) return false
-      return policy.pluginAllow.includes(name) || policy.pluginDefault === 'allow'
+      return true
     }
     if (policy.policy.blacklist) return true
     return policy.allow.includes(name)
