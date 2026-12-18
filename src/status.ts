@@ -52,4 +52,15 @@ export interface EndpointStatus {
   readonly tokenFile: string
   /** Which tool groups the current configuration advertises. */
   readonly enabledToolGroups: readonly string[]
+  /** Union of tools registered in currently live Agent scopes, for the settings UI. */
+  readonly agentToolCatalog?: {
+    readonly tools: readonly { readonly name: string; readonly description: string; readonly source: 'builtin' | 'plugin'; readonly scopes: number }[]
+    readonly agentsScanned: number
+  }
+  /** Full host skill catalog for the settings blacklist editor; includes blocked skills. */
+  readonly skillCatalog?: {
+    readonly skills: readonly { readonly name: string; readonly description: string; readonly provider?: string; readonly source?: string }[]
+    readonly complete: boolean
+    readonly error?: string
+  }
 }

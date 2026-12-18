@@ -33,6 +33,7 @@ async function mountMutable(initial: Config, driver = stubDriver()): Promise<{
     settingsRegistered: true,
     tokenFile: '/tmp/dsh-as-mcp/token',
     enabledToolGroups: ['workspace', 'session', 'files'],
+    agentToolCatalog: { tools: [], agentsScanned: 0 },
   })
   const handler = createRequestHandler({
     deps: { driver, getConfig: () => config, connection, status, log: silentLog },

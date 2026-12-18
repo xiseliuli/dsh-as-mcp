@@ -37,17 +37,21 @@ export const DEFAULT_AUTH = { token: '' } as const satisfies AuthConfig
 export const DEFAULT_TOOLS = {
   workspace: true,
   session: true,
+  sessionPrompt: true,
   files: true,
   shell: true,
   agentTools: true,
+  trace: true,
   usage: true,
 } as const satisfies ToolToggles
 
 /**
  * {@link AgentToolsConfig} defaults.
  *
- * An **allow-list**, not a deny-list, because the harness ships tools no
- * deny-list can be trusted to cover:
+ * The secure default is an **allow-list**. An optional blacklist mode exists
+ * for operators who deliberately want every currently visible built-in tool
+ * admitted unless blocked, but it is not the default: the harness can add tools
+ * that a deny-list has never heard of.
  *
  * - `run_code` is the programmatic-tool-calling entry point: one call runs a
  *   program that may invoke *any other tool by name* (`core/tools/src/ptc.ts:20`).
@@ -92,7 +96,17 @@ export const DEFAULT_AGENT_TOOLS: AgentToolsConfig = {
     'get_goal',
   ],
   deny: [],
+  includePluginTools: true,
+  pluginAllow: [],
+  pluginDeny: [],
+  policy: { blacklist: false },
 }
+
+/** Default skill policy: expose skills unless explicitly blacklisted. */
+export const DEFAULT_SKILLS = {
+  default: 'allow',
+  deny: [],
+} as const
 
 /** {@link SessionConfig} defaults: inherit the DSH agent route, 15-minute turns. */
 export const DEFAULT_SESSION = {
@@ -134,7 +148,15 @@ export function defaultConfig(): Config {
     http: { ...DEFAULT_HTTP },
     auth: { ...DEFAULT_AUTH },
     tools: { ...DEFAULT_TOOLS },
-    agentTools: { allow: [...DEFAULT_AGENT_TOOLS.allow], deny: [...DEFAULT_AGENT_TOOLS.deny] },
+    agentTools: {
+      allow: [...DEFAULT_AGENT_TOOLS.allow],
+      deny: [...DEFAULT_AGENT_TOOLS.deny],
+      includePluginTools: DEFAULT_AGENT_TOOLS.includePluginTools,
+      pluginAllow: [...DEFAULT_AGENT_TOOLS.pluginAllow],
+      pluginDeny: [...DEFAULT_AGENT_TOOLS.pluginDeny],
+      policy: { ...DEFAULT_AGENT_TOOLS.policy },
+    },
+    skills: { default: DEFAULT_SKILLS.default, deny: [...DEFAULT_SKILLS.deny] },
     session: { ...DEFAULT_SESSION },
     limits: { ...DEFAULT_LIMITS },
     approval: { ...DEFAULT_APPROVAL },

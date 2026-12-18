@@ -44,6 +44,7 @@ import {
   DEFAULT_HTTP,
   DEFAULT_LIMITS,
   DEFAULT_SESSION,
+  DEFAULT_SKILLS,
   DEFAULT_TOOLS,
   defaultConfig,
 } from './defaults.js'
@@ -78,8 +79,10 @@ export interface AuthConfig {
 export interface ToolToggles {
   /** `workspace_create`, `workspace_list`. */
   workspace: boolean
-  /** `session_create`, `session_list`, `session_prompt`, `session_messages`, `session_cancel`. */
+  /** `session_create`, `session_list`, `session_messages`, `session_cancel`, etc. */
   session: boolean
+  /** The core model-invoking mouth. Independent emergency shutoff; defaults enabled. */
+  sessionPrompt: boolean
   /** `file_read`, `file_write`, `file_list`. */
   files: boolean
   /** `shell_run`. */
@@ -89,6 +92,8 @@ export interface ToolToggles {
    * directly, without spending a model turn to decide to call them.
    */
   agentTools: boolean
+  /** Record external MCP tool calls in the session transcript and expose dsh_print_message. */
+  trace: boolean
   /**
    * `session_usage`, plus the per-turn and cumulative usage blocks every
    * `session_prompt` reply carries.
@@ -105,16 +110,31 @@ export interface ToolToggles {
 /**
  * Which of the harness's own tools `dsh_tool_call` may invoke.
  *
- * Only these names are reachable; `dsh_tool_list` reports exactly them and no
- * others, so a caller cannot discover what it may not call.
+ * Built-in tools use the configured allow-list or block-list mode. Plugin tools
+ * inherit the DSH Agent scope unless explicitly blocked; an explicit allow entry
+ * records an operator choice without bypassing the Agent's own scope. Listing
+ * and execution share the same check.
  */
 export interface AgentToolsConfig {
-  /**
-   * Permitted tool names. A non-empty list **replaces** the built-in default;
-   * an empty list leaves the default in place, so widening is always deliberate.
-   */
+  /** Existing built-in tool allow-list. A non-empty list replaces the shipped built-in defaults. */
   allow: string[]
-  /** Names removed after `allow` is resolved, so an operator can subtract only. */
+  /** Names removed after the built-in allow-list is resolved. Deny always wins. */
+  deny: string[]
+  /** Include tools registered by other plugins in the catalog considered by this endpoint. */
+  includePluginTools: boolean
+  /** Plugin tools explicitly enabled in the endpoint policy; does not bypass the Agent scope. */
+  pluginAllow: string[]
+  /** Explicitly blocked plugin tool names; deny takes precedence over every other choice. */
+  pluginDeny: string[]
+  /** Built-in tool policy: false means allow-list mode; true means block-list mode. */
+  policy: { blacklist: boolean }
+}
+
+/** Skill exposure is global to this MCP endpoint, not bound to a session preset. */
+export interface SkillsConfig {
+  /** Whether skills not on the blacklist are exposed. */
+  default: 'allow' | 'deny'
+  /** Skills always blocked from skill_list and skill_read. */
   deny: string[]
 }
 
@@ -196,6 +216,7 @@ export interface Config {
   auth: AuthConfig
   tools: ToolToggles
   agentTools: AgentToolsConfig
+  skills: SkillsConfig
   session: SessionConfig
   limits: LimitsConfig
   approval: ApprovalConfig
@@ -351,7 +372,7 @@ export function normalizeConfig(input: unknown = {}): Config {
     issues.push(`configuration must be an object, got ${describe(input)}`)
   }
 
-  rejectUnknown(root, ['http', 'auth', 'tools', 'agentTools', 'session', 'limits', 'approval'], 'config', issues)
+  rejectUnknown(root, ['http', 'auth', 'tools', 'agentTools', 'skills', 'session', 'limits', 'approval'], 'config', issues)
 
   const http = section(root, 'http', 'http', issues)
   rejectUnknown(http, ['enabled', 'host', 'port', 'path', 'mountOnWebServer'], 'http', issues)
@@ -380,10 +401,17 @@ export function normalizeConfig(input: unknown = {}): Config {
   rejectUnknown(auth, ['token'], 'auth', issues)
 
   const tools = section(root, 'tools', 'tools', issues)
-  rejectUnknown(tools, ['workspace', 'session', 'files', 'shell', 'agentTools', 'usage'], 'tools', issues)
+  rejectUnknown(tools, ['workspace', 'session', 'sessionPrompt', 'files', 'shell', 'agentTools', 'trace', 'usage'], 'tools', issues)
 
   const agentTools = section(root, 'agentTools', 'agentTools', issues)
-  rejectUnknown(agentTools, ['allow', 'deny'], 'agentTools', issues)
+  // pluginDefault was removed: an unlisted plugin tool now inherits the live DSH Agent scope.
+  // Accept the legacy key during migration but deliberately ignore its old fallback behavior.
+  rejectUnknown(agentTools, ['allow', 'deny', 'includePluginTools', 'pluginDefault', 'pluginAllow', 'pluginDeny', 'policy'], 'agentTools', issues)
+  const agentToolsPolicy = section(agentTools, 'policy', 'agentTools.policy', issues)
+  rejectUnknown(agentToolsPolicy, ['blacklist'], 'agentTools.policy', issues)
+
+  const skills = section(root, 'skills', 'skills', issues)
+  rejectUnknown(skills, ['default', 'deny'], 'skills', issues)
 
   const session = section(root, 'session', 'session', issues)
   rejectUnknown(session, ['agentPreset', 'provider', 'model', 'promptTimeoutMs', 'scope'], 'session', issues)
@@ -410,9 +438,11 @@ export function normalizeConfig(input: unknown = {}): Config {
     tools: {
       workspace: bool(tools, 'workspace', fallback.tools.workspace, 'tools', issues),
       session: bool(tools, 'session', fallback.tools.session, 'tools', issues),
+      sessionPrompt: bool(tools, 'sessionPrompt', fallback.tools.sessionPrompt, 'tools', issues),
       files: bool(tools, 'files', fallback.tools.files, 'tools', issues),
       shell: bool(tools, 'shell', fallback.tools.shell, 'tools', issues),
       agentTools: bool(tools, 'agentTools', fallback.tools.agentTools, 'tools', issues),
+      trace: bool(tools, 'trace', fallback.tools.trace, 'tools', issues),
       usage: bool(tools, 'usage', fallback.tools.usage, 'tools', issues),
     },
     agentTools: {
@@ -423,6 +453,16 @@ export function normalizeConfig(input: unknown = {}): Config {
         return names.length > 0 ? names : [...fallback.agentTools.allow]
       })(),
       deny: stringArray(agentTools, 'deny', fallback.agentTools.deny, 'agentTools', issues),
+      includePluginTools: bool(agentTools, 'includePluginTools', fallback.agentTools.includePluginTools, 'agentTools', issues),
+      pluginAllow: stringArray(agentTools, 'pluginAllow', fallback.agentTools.pluginAllow, 'agentTools', issues),
+      pluginDeny: stringArray(agentTools, 'pluginDeny', fallback.agentTools.pluginDeny, 'agentTools', issues),
+      policy: {
+        blacklist: bool(agentToolsPolicy, 'blacklist', fallback.agentTools.policy.blacklist, 'agentTools.policy', issues),
+      },
+    },
+    skills: {
+      default: oneOf(skills, 'default', ['allow', 'deny'] as const, fallback.skills.default, 'skills', issues),
+      deny: stringArray(skills, 'deny', fallback.skills.deny, 'skills', issues),
     },
     session: {
       agentPreset: str(session, 'agentPreset', fallback.session.agentPreset, 'session', issues),
@@ -485,22 +525,42 @@ export const Config = Schema.object({
     workspace: Schema.boolean().default(DEFAULT_TOOLS.workspace).volatile()
       .description('Expose workspace_create and workspace_list.'),
     session: Schema.boolean().default(DEFAULT_TOOLS.session).volatile()
-      .description('Expose the session tools, which drive a DSH agent.'),
+      .description('Expose session management and control tools.'),
+    sessionPrompt: Schema.boolean().default(DEFAULT_TOOLS.sessionPrompt).volatile()
+      .description('Expose session_prompt, the core model-invoking entry point. Disable this as an emergency shutoff without disabling session management.'),
     files: Schema.boolean().default(DEFAULT_TOOLS.files).volatile()
       .description('Expose file_read, file_write, and file_list.'),
     shell: Schema.boolean().default(DEFAULT_TOOLS.shell).volatile()
       .description('Expose shell_run, which executes commands as this DSH instance.'),
     agentTools: Schema.boolean().default(DEFAULT_TOOLS.agentTools).volatile()
       .description("Expose dsh_tool_list and dsh_tool_call, which run this instance's own agent tools."),
+    trace: Schema.boolean().default(DEFAULT_TOOLS.trace).volatile()
+      .description('Record MCP tool calls in the session transcript and expose dsh_print_message.'),
     usage: Schema.boolean().default(DEFAULT_TOOLS.usage).volatile()
       .description('Expose session_usage and report token usage in session_prompt replies.'),
   }).description('Which tool groups the endpoint advertises.'),
   agentTools: Schema.object({
     allow: Schema.array(Schema.string()).default([...DEFAULT_AGENT_TOOLS.allow]).volatile()
-      .description('Tool names dsh_tool_call may invoke. A non-empty list replaces the built-in default.'),
+      .description('Built-in tool allow-list baseline. In blacklist mode, unblocked built-in tools are allowed regardless of this list.'),
     deny: Schema.array(Schema.string()).default([...DEFAULT_AGENT_TOOLS.deny]).volatile()
-      .description('Names removed from the permitted set, for subtracting from the default.'),
-  }).description('Which harness tools dsh_tool_call may reach.'),
+      .description('Built-in tools explicitly blocked. Deny always wins in both allow-list and blacklist modes.'),
+    includePluginTools: Schema.boolean().default(DEFAULT_AGENT_TOOLS.includePluginTools).volatile()
+      .description('Include tools registered by other plugins in the selectable catalog.'),
+    pluginAllow: Schema.array(Schema.string()).default([...DEFAULT_AGENT_TOOLS.pluginAllow]).volatile()
+      .description('Plugin tools explicitly enabled at the endpoint layer; the DSH Agent scope still applies.'),
+    pluginDeny: Schema.array(Schema.string()).default([...DEFAULT_AGENT_TOOLS.pluginDeny]).volatile()
+      .description('Plugin tools explicitly blocked. This deny list always wins.'),
+    policy: Schema.object({
+      blacklist: Schema.boolean().default(DEFAULT_AGENT_TOOLS.policy.blacklist).volatile()
+        .description('false uses an allow-list for built-in tools; true uses a deny-list.'),
+    }).description('Built-in agent-tool access mode.'),
+  }).description('Built-in and plugin Agent tool visibility and execution policy.'),
+  skills: Schema.object({
+    default: Schema.union([Schema.const('allow'), Schema.const('deny')]).default(DEFAULT_SKILLS.default).volatile()
+      .description('Default policy for skills not on the blacklist.'),
+    deny: Schema.array(Schema.string()).default([...DEFAULT_SKILLS.deny]).volatile()
+      .description('Skills always hidden from skill_list and refused by skill_read.'),
+  }).description('Skill visibility policy for this MCP endpoint.'),
   session: Schema.object({
     agentPreset: Schema.string().default(DEFAULT_SESSION.agentPreset).volatile()
       .description('Agent preset for turns this plugin starts; empty inherits.'),
