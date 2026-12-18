@@ -6,6 +6,17 @@
 - 两份文件的**版本标题必须完全一致**（集合与顺序），由 `tools/check-docs.mjs` 强制检查——发布时漏写中文条目会让检查失败，中文读者不会悄悄落后一个版本。
 - 版本号遵循 SemVer；项目仍是 pre-1.0，所以 minor 是功能，patch 是修复或文档。
 
+## 0.62.0
+
+- **`session_prompt` 独立总开关（`tools.sessionPrompt`，默认 `true`）**：可单独关闭触发 DSH 自身大模型轮次的 `session_prompt`，保留工作区、会话管理、文件、命令与 `dsh_tool_call` 直调能力；关闭 `tools.session` 时仍会联动关闭 `session_prompt`。
+- **内置黑名单模式、第三方插件工具策略与端点级 Skill 策略**：
+  - `agentTools.policy.blacklist`（默认 `false`）支持在白名单与黑名单模式间切换，且 `agentTools.deny` 在两种模式下始终优先生效。
+  - `agentTools.includePluginTools`（默认 `false`，按需开启）开启后可纳入其他 DSH 插件注册的 `local@*` 工具；未列入名单的插件工具沿用目标 Agent 自身权限，`agentTools.pluginDeny` 强制拦截。
+  - 新增端点级全局 `skills.default`（`allow` | `deny`，默认 `allow`）与 `skills.deny` 黑名单，同时作用于 `skill_list` 与 `skill_read`。
+- **可选的外部工具调用轨迹回写（`tools.trace`，默认 `false`）**：按需开启后，空闲 Agent 上的外部 `dsh_tool_call` 调用会记录到对应会话轨迹中，并动态注册 `dsh_print_message`（支持配置热更新）。
+- **设置面板重构优化**：将实时监听状态与客户端配置复制块置顶，Claude Code `stdio · channel` 配置收进紧邻折叠抽屉；访问令牌紧跟端点；Agent 工具权限与 Skill 权限整合为默认折叠、支持关键词搜索与批量操作的可视化目录，并保留无活跃会话时的手动逗号编辑兜底。
+- **文档拆分精简**：将 `README.md` / `README.zh.md` 从 ~120 KB 精简至 ~9 KB 的快速上手首页，详细参考拆分至 `docs/guide/` 下的 5 组对称中英文专题文档，`tools/check-docs.mjs` 同步迁移全部防漂移校验。
+
 ## 0.61.1
 
 - **设置面板新增 Claude Code stdio/channel 配置复制块**：HTTP 客户端配置下方多一块 stdio 桥（`--channel`）的配置（`npx -y dsh-as-mcp@<版本> --channel`），以及可复制的 `claude --dangerously-load-development-channels server:dsh` 启动命令和 research preview 注意事项。默认端点不写 `env`；其他回环地址写 `DSH_AS_MCP_URL`；非回环地址再写 `DSH_AS_MCP_TOKEN`（显示掩码、复制真实值、未知时占位符）。版本号在客户端构建时从 `package.json` 注入，未新增路由或 status 字段；仅面板改动，桥与端点不变。

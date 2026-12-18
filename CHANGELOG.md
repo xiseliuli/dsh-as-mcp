@@ -6,6 +6,35 @@ plugin is pre-1.0, so a minor bump is a feature and a patch is a fix or docs.
 A Chinese summary of every release lives in [CHANGELOG.zh.md](./CHANGELOG.zh.md);
 this file stays the authoritative record.
 
+## 0.62.0
+
+- **Independent `session_prompt` toggle (`tools.sessionPrompt`, default `true`).** Operators can now
+  shut off DSH's own model-invoking entry point without disabling workspace, session management,
+  file, shell, or direct `dsh_tool_call` access. Disabling `tools.session` still disables
+  `session_prompt` alongside the rest of the session group.
+- **Built-in blacklist mode, third-party plugin tool policy, and endpoint-global Skill policy.**
+  - `agentTools.policy.blacklist` (default `false`) switches built-in `dsh_tool_call` admission
+    between allow-list and block-list mode, with `agentTools.deny` always winning in both modes.
+  - `agentTools.includePluginTools` (default `false`, opt-in) admits `local@*` tools registered by
+    other DSH plugins; unlisted plugin tools inherit the target DSH Agent's own scope, while
+    `agentTools.pluginDeny` blocks them unconditionally (`agentTools.pluginAllow` records explicit
+    panel choices without widening the Agent scope).
+  - `skills.default` (`allow` | `deny`, default `allow`) and `skills.deny` enforce an
+    endpoint-global filter on `skill_list` and `skill_read`.
+- **Optional external tool-call trace (`tools.trace`, default `false`).** When opted in, direct
+  `dsh_tool_call` executions on an idle Agent are recorded into the target session transcript and
+  `dsh_print_message` is registered dynamically (hot-reconciled on `loader/volatile-update`).
+- **Redesigned settings panel.** Moves the live status & copyable HTTP client configuration to the
+  top (with Claude Code `stdio · channel` tucked into a collapsible drawer underneath), places the
+  access token right beside Endpoint, and consolidates Agent tool and Skill permissions into
+  collapsible, searchable catalogues with bulk presets and a manual comma-list fallback when no
+  live session is open yet. Status route `build()` is now async and exposes cached `agentToolCatalog`
+  and `skillCatalog` snapshots.
+- **Streamlined documentation.** Slimmed `README.md` and `README.zh.md` (~120 KB → ~9 KB) into
+  quick-start landing pages backed by symmetrical EN/ZH guides under `docs/guide/` (`tools`,
+  `configuration`, `usage-accounting`, `desktop-install`, `development`), with `tools/check-docs.mjs`
+  updated so every automated drift check continues covering the split docs.
+
 ## 0.61.1
 
 - **Settings panel: Claude Code stdio/channel configuration.** Below the HTTP client configuration the
