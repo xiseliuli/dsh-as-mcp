@@ -1001,15 +1001,16 @@ key named, because a silently ignored typo means your override is not being appl
     tools:
       workspace: true
       session: true
+      sessionPrompt: true    # core model-invoking entry point (session_prompt); emergency shutoff
       files: true
       shell: true
       agentTools: true       # dsh_tool_list / dsh_tool_call: direct Agent tools, no model turn
-      trace: true            # record external tool calls; register dsh_print_message
+      trace: false           # optional: record external tool calls & register dsh_print_message
       usage: true            # session_usage + the usage blocks in session_prompt replies
     agentTools:
       allow: []              # built-in allow-list baseline
       deny: []               # explicit blocks always win
-      includePluginTools: true
+      includePluginTools: false # optional: also expose local@* tools from other plugins
       pluginAllow: []        # per-plugin-tool enable overrides
       pluginDeny: []         # per-plugin-tool blocks; highest priority
       policy:
@@ -1074,15 +1075,14 @@ write made in either is visible in the other without a reload. The Plugins-page 
 only while the host serves this entry's form, exactly like the settings section; a host whose
 Plugins page declares no such seat simply shows no cell, and the settings entry is unaffected.
 
-Below the HTTP client configuration, the panel also offers a copyable Claude Code **stdio · channel** configuration
-(`npx -y dsh-as-mcp@<version> --channel`) and its `claude --dangerously-load-development-channels server:dsh`
-launch command; see *Claude Code channel* above.
+At the top of the panel, the **copyable client configuration** shows live endpoint status and lets
+you copy the HTTP snippet in one click, with the Claude Code **stdio · channel** snippet
+(`npx -y dsh-as-mcp@<version> --channel` and `claude --dangerously-load-development-channels server:dsh`;
+see *Claude Code channel* above) tucked into an expandable drawer right underneath.
 
-The panel includes a live Agent tool catalogue. Built-in tools and `local@...` plugin tools are labelled separately and each can be set to **Enabled**, **Default**, or **Blocked**. The catalogue is a union of currently live Agent scopes; a plugin tool appears after an Agent using its preset has registered it. `agentTools.includePluginTools` controls whether plugin tools are included. For each plugin tool, **Default** means neither list contains its name, so it inherits the live DSH Agent scope; **Enabled** adds it to `pluginAllow`; **Blocked** adds it to `pluginDeny`, which wins. Built-in tools use `agentTools.policy.blacklist`: `false` (the default) is allow-list mode, while `true` is block-list mode. Explicit deny still wins in both modes.
-
-Skills have a separate default policy (`skills.default: allow | deny`) and a visual blacklist. The settings panel shows the host Skill catalogue, including blocked entries, so an operator can uncheck an item to restore it. This policy is endpoint-global rather than session-specific.
-
-The **Tool-call trace and message writing** switch controls the trace hook and the `local@dsh_print_message` Agent tool. Turning it off unregisters the message tool and stops writing external tool-call events. `session_prompt` is the mouth: it sends your natural-language instruction to DSH's own model to reason, plan, decide, use tools and formulate a reply. The reply is displayed in the DSH conversation and returned to the MCP caller when waiting for completion. `dsh_tool_call` is the hands and feet: the caller has already chosen the tool and arguments, so DSH executes through its normal permission and sandbox pipeline without asking the model to decide.
+For Agent tool and Skill permissions, the per-item catalogues (**Per-tool permissions** and
+**Blocked Skills**) stay collapsed until opened, include instant search filtering, and keep a
+manual comma-list editor available even when no live session has been opened yet.
 
 Every change applies **live**:
 
@@ -1120,6 +1120,38 @@ whose `Config` carries a `toJSON()`, and it keeps only fields marked `meta.volat
 no schemastery-free path to a panel, so the module is a declared peer and imported directly —
 without it the plugin cannot be imported at all, which is why the compatibility range below is
 what protects a host that cannot supply it.
+
+## Optional extensions: direct tool-only mode, plugin tools & trace
+
+By default `dsh-as-mcp` focuses on exposing DSH as a standard MCP server with conservative
+permissions. The optional controls below let operators opt into three extended workflows without
+changing default behaviour for existing setups:
+
+* **Direct tool-only execution (`tools.sessionPrompt: false`)**: turn off `session_prompt` on its
+  own when you want an external model (such as Web ChatGPT or Claude) to handle all reasoning and
+  use DSH strictly as a local sandboxed tool runner via `dsh_tool_call`, without triggering DSH's
+  own model turns or spending DSH tokens. Workspace, session management, file, shell and direct
+  Agent tool calls continue to work as configured. If you use this workflow, you can optionally give
+  your external client an instruction such as:
+
+  ```text
+  Treat DSH as a local execution layer. Inspect dsh_tool_list and skill_list first, execute tools
+  directly with dsh_tool_call, plan multi-step work yourself, and verify results after each step.
+  ```
+
+* **Third-party plugin tools & Skill policy (`agentTools.includePluginTools`, `agentTools.policy.blacklist`, `skills.*`)**:
+  `agentTools.includePluginTools` is **off by default** so third-party `local@*` tools stay hidden
+  until explicitly opted in. When enabled, unlisted plugin tools inherit the target DSH Agent's own
+  scope while `agentTools.pluginDeny` acts as a hard block. For built-in tools,
+  `agentTools.policy.blacklist` switches between allow-list mode (`false`, default) and block-list
+  mode (`true`), with `agentTools.deny` always winning. Skills use a separate endpoint-global
+  policy (`skills.default: allow | deny` + `skills.deny`).
+
+* **External tool-call trace (`tools.trace: true`)**: **off by default**. When turned on, direct
+  `dsh_tool_call` executions on an idle Agent are recorded into the corresponding DSH session
+  transcript and `dsh_print_message` is registered so external clients can log opening user
+  messages and closing assistant replies. Leave it off if you do not want synthetic trace events or
+  `dsh_print_message` added to DSH sessions.
 
 ## Deployment requirements
 

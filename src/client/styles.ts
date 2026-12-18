@@ -43,6 +43,19 @@ button.dshmcp_btn[disabled]{opacity:.5;cursor:default}
 .dshmcp_code{box-sizing:border-box;width:100%;margin:0;padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:17px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-l2,var(--dsw-alias-interactive-bg-hover));border:1px solid var(--dsw-alias-border-l1);border-radius:8px;white-space:pre;overflow-x:auto;resize:vertical}
 .dshmcp_error{margin:0;padding:8px 10px;font-size:12px;color:var(--dsw-alias-label-error,var(--dsw-alias-label-primary));background:var(--dsw-alias-bg-error,var(--dsw-alias-interactive-bg-hover));border-radius:8px}
 .dshmcp_note{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:17px}
+.dshmcp_fold{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-base);overflow:hidden}
+.dshmcp_foldSummary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;cursor:pointer;font-weight:500;list-style:none;user-select:none}
+.dshmcp_foldSummary::-webkit-details-marker{display:none}
+.dshmcp_foldTitle{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.dshmcp_foldTitle::before{content:'▸';display:inline-block;color:var(--dsw-alias-label-tertiary);transition:transform .15s}
+.dshmcp_fold[open]>.dshmcp_foldSummary .dshmcp_foldTitle::before{transform:rotate(90deg)}
+.dshmcp_foldSummary:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dshmcp_foldBody{display:flex;flex-direction:column;gap:10px;padding:10px 12px;border-top:1px solid var(--dsw-alias-border-l1)}
+.dshmcp_toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dshmcp_search{box-sizing:border-box;flex:1;min-width:140px;height:28px;padding:0 8px;font-family:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);border-radius:7px}
+.dshmcp_search:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
+.dshmcp_catalogList{max-height:320px;overflow-y:auto}
+.dshmcp_tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;margin-left:6px;font-size:11px;font-weight:400;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}
 `
 
 /**

@@ -112,6 +112,7 @@ for (const block of toolBlocks) {
 // appears without a mapping here (so it cannot drift silently).
 
 const selectEnumByPath = {
+  'skills.default': 'SKILL_DEFAULTS',
   'session.scope': 'SESSION_SCOPES',
   'approval.policy': 'APPROVAL_POLICIES',
 }
@@ -232,15 +233,17 @@ for (const tool of schemaOptionsOf(toolsSource)) {
 
 const defaultsSource = read('src/defaults.ts')
 const defaultsBlock = (name) => {
-  const at = defaultsSource.indexOf(`export const ${name} = {`)
-  return at === -1 ? undefined : balanced(defaultsSource, defaultsSource.indexOf('{', at))?.text
+  const match = new RegExp(`export const ${name}(?::\\s*[^=]+)?\\s*=\\s*\\{`).exec(defaultsSource)
+  return match === null ? undefined : balanced(defaultsSource, defaultsSource.indexOf('{', match.index))?.text
 }
 const renderDefault = (value) => (typeof value === 'string' ? value : String(value))
 const sampleExpectations = [
   ['http.enabled', 'DEFAULT_HTTP'], ['http.host', 'DEFAULT_HTTP'], ['http.port', 'DEFAULT_HTTP'],
   ['http.path', 'DEFAULT_HTTP'], ['http.mountOnWebServer', 'DEFAULT_HTTP'],
-  ['tools.workspace', 'DEFAULT_TOOLS'], ['tools.session', 'DEFAULT_TOOLS'], ['tools.files', 'DEFAULT_TOOLS'],
-  ['tools.shell', 'DEFAULT_TOOLS'], ['tools.agentTools', 'DEFAULT_TOOLS'], ['tools.usage', 'DEFAULT_TOOLS'],
+  ['tools.workspace', 'DEFAULT_TOOLS'], ['tools.session', 'DEFAULT_TOOLS'], ['tools.sessionPrompt', 'DEFAULT_TOOLS'],
+  ['tools.files', 'DEFAULT_TOOLS'], ['tools.shell', 'DEFAULT_TOOLS'], ['tools.agentTools', 'DEFAULT_TOOLS'],
+  ['tools.trace', 'DEFAULT_TOOLS'], ['tools.usage', 'DEFAULT_TOOLS'],
+  ['agentTools.includePluginTools', 'DEFAULT_AGENT_TOOLS'], ['skills.default', 'DEFAULT_SKILLS'],
   ['session.agentPreset', 'DEFAULT_SESSION'], ['session.provider', 'DEFAULT_SESSION'],
   ['session.model', 'DEFAULT_SESSION'], ['session.promptTimeoutMs', 'DEFAULT_SESSION'],
   ['session.scope', 'DEFAULT_SESSION'],
@@ -432,13 +435,23 @@ for (const [path, heading] of [['README.md', '## Tools'], ['README.zh.md', '## �
 
 const configSource = read('src/config.ts')
 const known = new Map()
-for (const match of configSource.matchAll(/rejectUnknown\(\s*\w+,\s*\[([^\]]*)\],\s*'([A-Za-z0-9]+)'/g)) {
+for (const match of configSource.matchAll(/rejectUnknown\(\s*\w+,\s*\[([^\]]*)\],\s*'([A-Za-z0-9.]+)'/g)) {
   // The root call guards the section list itself; the plugin has no `config.x` setting.
   if (match[2] === 'config') continue
   const keys = [...match[1].matchAll(/'([A-Za-z0-9_]+)'/g)].map((entry) => entry[1])
   known.set(match[2], new Set(keys))
 }
 if (known.size === 0) problems.push('could not read any rejectUnknown() sections from src/config.ts')
+// Flatten to leaf paths: any `<section>.<key>` that has its own nested
+// `rejectUnknown` block (such as `agentTools.policy`) is a section, not a leaf.
+const knownLeaves = new Set()
+for (const [section, keys] of known) {
+  for (const key of keys) {
+    const full = `${section}.${key}`
+    if (known.has(full)) continue
+    knownLeaves.add(full)
+  }
+}
 
 /**
  * Leaf paths in the YAML-ish configuration sample (auth.token may be absent).
@@ -483,20 +496,19 @@ function sampleKeys(path, heading) {
   return paths
 }
 
-const configOptional = new Set(['auth.token'])
+// Keys intentionally absent from the README sample and settings panel:
+// - `auth.token` is a secret with its own write-only control and file fallback.
+// - `agentTools.pluginDefault` is a deprecated migration key accepted and ignored.
+const configOptional = new Set(['auth.token', 'agentTools.pluginDefault'])
 for (const [path, heading] of [['README.md', '## Configuration'], ['README.zh.md', '## 配置']]) {
   const sample = sampleKeys(path, heading)
   const sampleLeaves = [...sample].filter((key) => key.includes('.'))
   for (const key of sampleLeaves) {
-    const [section, leaf] = key.split('.')
-    if (known.get(section)?.has(leaf) !== true) problems.push(`${path}: sample sets ${key}, which the config does not accept`)
+    if (!knownLeaves.has(key)) problems.push(`${path}: sample sets ${key}, which the config does not accept`)
   }
-  for (const [section, leaves] of known) {
-    for (const leaf of leaves) {
-      const key = `${section}.${leaf}`
-      if (configOptional.has(key)) continue
-      if (!sampleLeaves.includes(key)) problems.push(`${path}: sample omits the ${key} setting`)
-    }
+  for (const key of knownLeaves) {
+    if (configOptional.has(key)) continue
+    if (!sampleLeaves.includes(key)) problems.push(`${path}: sample omits the ${key} setting`)
   }
   for (const key of [...sampleLeaves]) {
     if (!known.has(key.split('.')[0])) problems.push(`${path}: sample has an unknown section in ${key}`)
@@ -506,23 +518,25 @@ for (const [path, heading] of [['README.md', '## Configuration'], ['README.zh.md
 
 // The settings panel must expose every non-secret setting; a config key with no
 // field silently disappears from the panel, and a field for a key the config does
-// not accept writes nothing.
+// not accept writes nothing. Simple controls live in `fields.ts`; interactive
+// catalog editors (`AgentToolCatalog`, `SkillBlacklistCatalog`) write directly
+// from `section.tsx`.
 const fieldSource = read('src/client/fields.ts')
-const panel = new Set(
-  [...fieldSource.matchAll(/path:\s*\['([A-Za-z0-9]+)',\s*'([A-Za-z0-9_]+)'\]/g)]
-    .map((match) => `${match[1]}.${match[2]}`),
-)
+const sectionSource = read('src/client/section.tsx')
+const extractPanelPaths = (source) =>
+  [...source.matchAll(/path:\s*\[((?:\s*'[A-Za-z0-9_]+'\s*,?)+)\]/g)]
+    .map((match) => [...match[1].matchAll(/'([A-Za-z0-9_]+)'/g)].map((segment) => segment[1]).join('.'))
+const panel = new Set([
+  ...extractPanelPaths(fieldSource),
+  ...extractPanelPaths(sectionSource),
+])
 if (panel.size === 0) problems.push('could not read any settings-panel paths from src/client/fields.ts')
-for (const [section, leaves] of known) {
-  for (const leaf of leaves) {
-    const key = `${section}.${leaf}`
-    if (configOptional.has(key)) continue
-    if (!panel.has(key)) problems.push(`settings panel has no field for ${key}`)
-  }
+for (const key of knownLeaves) {
+  if (configOptional.has(key)) continue
+  if (!panel.has(key)) problems.push(`settings panel has no field for ${key}`)
 }
 for (const key of panel) {
-  const [section, leaf] = key.split('.')
-  if (known.get(section)?.has(leaf) !== true) problems.push(`settings panel has a field for ${key}, which the config does not accept`)
+  if (!knownLeaves.has(key)) problems.push(`settings panel has a field for ${key}, which the config does not accept`)
 }
 notes.push(`settings panel: ${panel.size} field path(s)`)
 
@@ -627,7 +641,7 @@ for (const { source } of clientSources) {
   // (the settings shell titles its page in the nav). The rest are the section's
   // long-standing namespaces; the scan needs to know every one, or a live key
   // looks unreferenced.
-  for (const match of source.matchAll(/'((?:nav|intro|page|group|field|client|state)(?:\.[A-Za-z0-9_]+)+)'/g)) {
+  for (const match of source.matchAll(/'((?:nav|intro|page|group|field|client|state|policy|tool)(?:\.[A-Za-z0-9_]+)+)'/g)) {
     referenced.add(match[1])
   }
   // A few keys are composed at runtime, e.g. t(`client.tokenSource.${source}`):

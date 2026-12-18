@@ -714,17 +714,23 @@ describe('MCP Streamable HTTP endpoint', () => {
     }
 
     // A disabled group leaves the list entirely — a disabled tool is absent, not
-    // present-then-refused, and the other groups are untouched.
+    // present-then-refused, and the other groups are untouched. `session_prompt`
+    // requires both `tools.session` and `tools.sessionPrompt`, so disabling
+    // `session` removes it alongside the rest of the session group.
     for (const group of Object.keys(groups)) {
       const own = await boot(stubDriver(), testConfig({ ...allOn, [group]: false }))
       try {
         const response = await rpc(own.url, { jsonrpc: '2.0', id: 61, method: 'tools/list', params: {} })
         const body = (await readJsonRpc(response, 61)) as { result?: { tools?: { name: string }[] } }
         const names = (body.result?.tools ?? []).map((tool) => tool.name)
-        for (const name of groups[group] as string[]) expect(names).not.toContain(name)
+        const alsoDisabled = group === 'session' ? new Set(groups['sessionPrompt']) : new Set<string>()
+        for (const name of [...(groups[group] as string[]), ...alsoDisabled]) expect(names).not.toContain(name)
         for (const [other, otherNames] of Object.entries(groups)) {
           if (other === group) continue
-          for (const name of otherNames) expect(names).toContain(name)
+          for (const name of otherNames) {
+            if (alsoDisabled.has(name)) continue
+            expect(names).toContain(name)
+          }
         }
         expect(names).toContain('dsh_info')
       } finally {

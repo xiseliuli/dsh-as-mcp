@@ -84,18 +84,18 @@ export const GROUPS: readonly GroupSpec[] = [
         label: 'field.tools.agentTools',
         hint: 'field.tools.agentTools.hint',
       },
-      { kind: 'toggle', path: ['tools', 'trace'], label: 'field.tools.trace', hint: 'field.tools.trace.hint' },
       {
         kind: 'toggle',
         path: ['tools', 'usage'],
         label: 'field.tools.usage',
         hint: 'field.tools.usage.hint',
       },
+      { kind: 'toggle', path: ['tools', 'trace'], label: 'field.tools.trace', hint: 'field.tools.trace.hint' },
     ],
   },
   {
     id: 'agentTools',
-    title: 'group.agentTools.optionsTitle',
+    title: 'group.agentTools.title',
     description: 'group.agentTools.description',
     fields: [
       { kind: 'toggle', path: ['agentTools', 'includePluginTools'], label: 'field.agentTools.includePluginTools', hint: 'field.agentTools.includePluginTools.hint' },
@@ -103,9 +103,20 @@ export const GROUPS: readonly GroupSpec[] = [
     ],
   },
   {
-    id: 'skills', title: 'group.skills.title', description: 'group.skills.description',
+    id: 'skills',
+    title: 'group.skills.title',
+    description: 'group.skills.description',
     fields: [
-      { kind: 'select', path: ['skills', 'default'], label: 'field.skills.default', hint: 'field.skills.default.hint', options: [{ value: 'allow', label: 'policy.skills.allow' }, { value: 'deny', label: 'policy.skills.deny' }] },
+      {
+        kind: 'select',
+        path: ['skills', 'default'],
+        label: 'field.skills.default',
+        hint: 'field.skills.default.hint',
+        options: [
+          { value: 'allow', label: 'policy.skills.allow' },
+          { value: 'deny', label: 'policy.skills.deny' },
+        ],
+      },
     ],
   },
   {

@@ -175,7 +175,7 @@ function driverWith(input: {
       ...base.agentTools,
       allow: input.config?.allow ?? [...DEFAULT_AGENT_TOOLS.allow],
       deny: input.config?.deny ?? [],
-      includePluginTools: input.config?.includePluginTools ?? true,
+      includePluginTools: input.config?.includePluginTools ?? DEFAULT_AGENT_TOOLS.includePluginTools,
       pluginAllow: input.config?.pluginAllow ?? [],
       pluginDeny: input.config?.pluginDeny ?? [],
       policy: { blacklist: input.config?.policy?.blacklist ?? false },
@@ -385,9 +385,9 @@ describe('agent tool catalog', () => {
 })
 
 describe('plugin and blacklist policies', () => {
-  it('passes unlisted local@ plugin tools through to the DSH Agent scope', async () => {
+  it('passes unlisted local@ plugin tools through to the DSH Agent scope when enabled', async () => {
     const tools = fakeTools({ visible: ['local@demo.echo'] })
-    const driver = driverWith({ tools: tools.tools })
+    const driver = driverWith({ tools: tools.tools, config: { includePluginTools: true } })
     const listed = await driver.listAgentTools({ sessionId: SESSION })
     expect(listed.tools.map((tool) => tool.name)).toContain('local@demo.echo')
     await driver.callAgentTool({ name: 'local@demo.echo', sessionId: SESSION, timeoutMs: 1_000 })
@@ -396,12 +396,12 @@ describe('plugin and blacklist policies', () => {
 
   it('allows an explicitly enabled plugin tool and denies it when also blocked', async () => {
     const tools = fakeTools({ visible: ['local@demo.echo'] })
-    const driver = driverWith({ tools: tools.tools, config: { pluginAllow: ['local@demo.echo'] } })
+    const driver = driverWith({ tools: tools.tools, config: { includePluginTools: true, pluginAllow: ['local@demo.echo'] } })
     const listed = await driver.listAgentTools({ sessionId: SESSION })
     expect(listed.tools.map((tool) => tool.name)).toEqual(['local@demo.echo'])
     await expect(driverWith({
       tools: tools.tools,
-      config: { pluginAllow: ['local@demo.echo'], pluginDeny: ['local@demo.echo'] },
+      config: { includePluginTools: true, pluginAllow: ['local@demo.echo'], pluginDeny: ['local@demo.echo'] },
     }).callAgentTool({ name: 'local@demo.echo', sessionId: SESSION, timeoutMs: 1_000 }))
       .rejects.toThrow(/not exposed/)
   })

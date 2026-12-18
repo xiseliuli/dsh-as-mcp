@@ -130,10 +130,16 @@ export interface AgentToolsConfig {
   policy: { blacklist: boolean }
 }
 
+/** {@link SkillsConfig.default}. */
+export const SKILL_DEFAULTS = ['allow', 'deny'] as const
+
+/** {@link SkillsConfig.default}. */
+export type SkillDefault = (typeof SKILL_DEFAULTS)[number]
+
 /** Skill exposure is global to this MCP endpoint, not bound to a session preset. */
 export interface SkillsConfig {
   /** Whether skills not on the blacklist are exposed. */
-  default: 'allow' | 'deny'
+  default: SkillDefault
   /** Skills always blocked from skill_list and skill_read. */
   deny: string[]
 }
@@ -461,7 +467,7 @@ export function normalizeConfig(input: unknown = {}): Config {
       },
     },
     skills: {
-      default: oneOf(skills, 'default', ['allow', 'deny'] as const, fallback.skills.default, 'skills', issues),
+      default: oneOf(skills, 'default', SKILL_DEFAULTS, fallback.skills.default, 'skills', issues),
       deny: stringArray(skills, 'deny', fallback.skills.deny, 'skills', issues),
     },
     session: {

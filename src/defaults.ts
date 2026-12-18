@@ -33,7 +33,7 @@ export const DEFAULT_HTTP = {
 /** {@link AuthConfig} defaults: no pinned token, so the file token is used. */
 export const DEFAULT_AUTH = { token: '' } as const satisfies AuthConfig
 
-/** {@link ToolToggles} defaults: every group exposed. */
+/** {@link ToolToggles} defaults: core MCP groups exposed; optional trace off by default. */
 export const DEFAULT_TOOLS = {
   workspace: true,
   session: true,
@@ -41,7 +41,7 @@ export const DEFAULT_TOOLS = {
   files: true,
   shell: true,
   agentTools: true,
-  trace: true,
+  trace: false,
   usage: true,
 } as const satisfies ToolToggles
 
@@ -96,7 +96,7 @@ export const DEFAULT_AGENT_TOOLS: AgentToolsConfig = {
     'get_goal',
   ],
   deny: [],
-  includePluginTools: true,
+  includePluginTools: false,
   pluginAllow: [],
   pluginDeny: [],
   policy: { blacklist: false },

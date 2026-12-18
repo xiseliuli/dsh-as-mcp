@@ -282,11 +282,18 @@ describe('every declared field points at something real', () => {
     }
   })
 
-  it('exposes the agent-tool allow-list, which was YAML-only', () => {
+  it('exposes the agent-tool policy and catalog controls, which were YAML-only', async () => {
     const paths = GROUPS.flatMap((group) => group.fields.map((field) => field.path.join('.')))
     expect(paths).toContain('tools.agentTools')
-    expect(paths).toContain('agentTools.allow')
-    expect(paths).toContain('agentTools.deny')
+    expect(paths).toContain('agentTools.includePluginTools')
+    expect(paths).toContain('agentTools.policy.blacklist')
+    // Per-tool allow/deny lists moved from free-text inputs in GROUPS to the
+    // interactive AgentToolCatalog in section.tsx.
+    const sectionSource = await readFile(join(ROOT, 'src/client/section.tsx'), 'utf8')
+    expect(sectionSource).toContain("path: ['agentTools', 'allow']")
+    expect(sectionSource).toContain("path: ['agentTools', 'deny']")
+    expect(sectionSource).toContain("path: ['agentTools', 'pluginAllow']")
+    expect(sectionSource).toContain("path: ['agentTools', 'pluginDeny']")
   })
 })
 

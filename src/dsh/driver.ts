@@ -4,6 +4,7 @@ import { basename, isAbsolute, dirname, resolve as resolveAbsolute } from 'node:
 
 import type { Config } from '../config.js'
 import { optional } from '../config.js'
+import { DEFAULT_AGENT_TOOLS } from '../defaults.js'
 import { combineCosts, readSessionCost, type CostReport } from './cost.js'
 import { loadOwnedSessions, saveOwnedSessions } from './ownership.js'
 import {
@@ -5893,8 +5894,10 @@ export class DshDriver {
       if (!policy.includePluginTools || policy.pluginDeny.includes(name)) return false
       return true
     }
+    if (policy.deny.includes(name)) return false
     if (policy.policy.blacklist) return true
-    return policy.allow.includes(name)
+    const allowed = policy.allow.length > 0 ? policy.allow : DEFAULT_AGENT_TOOLS.allow
+    return allowed.includes(name)
   }
 
   /**
