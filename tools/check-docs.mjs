@@ -210,13 +210,16 @@ function schemaOptionsOf(source) {
 
 const enReadme = read('README.md')
 const zhReadme = read('README.zh.md')
+const enToolsDoc = read('docs/guide/tools.md')
+const zhToolsDoc = read('docs/guide/tools.zh.md')
+const enConfigDoc = read('docs/guide/configuration.md')
 for (const tool of schemaOptionsOf(toolsSource)) {
   for (const key of tool.keys) {
-    const inEn = enReadme.includes(`\`${key}\``)
-    const inZh = zhReadme.includes(`\`${key}\``)
+    const inEn = enToolsDoc.includes(`\`${key}\``)
+    const inZh = zhToolsDoc.includes(`\`${key}\``)
     if (inEn !== inZh) {
       problems.push(
-        `README.md ${inEn ? 'documents' : 'never mentions'} option "${key}" of ${tool.name}, while README.zh.md ${inZh ? 'does' : 'does not'}`,
+        `docs/guide/tools.md ${inEn ? 'documents' : 'never mentions'} option "${key}" of ${tool.name}, while docs/guide/tools.zh.md ${inZh ? 'does' : 'does not'}`,
       )
     }
   }
@@ -251,10 +254,10 @@ const sampleExpectations = [
   ['limits.agentToolTimeoutMs', 'DEFAULT_LIMITS'],
   ['approval.policy', 'DEFAULT_APPROVAL'],
 ]
-for (const readmePath of ['README.md', 'README.zh.md']) {
-  const sampleMatch = /```yaml\n(- id: dsh-as-mcp[\s\S]*?)```/.exec(read(readmePath))
+for (const docPath of ['docs/guide/configuration.md', 'docs/guide/configuration.zh.md']) {
+  const sampleMatch = /```yaml\n(- id: dsh-as-mcp[\s\S]*?)```/.exec(read(docPath))
   if (sampleMatch === null) {
-    problems.push(`${readmePath} has no yaml configuration sample beginning with "- id: dsh-as-mcp"`)
+    problems.push(`${docPath} has no yaml configuration sample beginning with "- id: dsh-as-mcp"`)
     continue
   }
   const sample = new Map()
@@ -292,18 +295,18 @@ for (const readmePath of ['README.md', 'README.zh.md']) {
     }
     const claimedRaw = sample.get(path)
     if (claimedRaw === undefined) {
-      problems.push(`${readmePath} sample omits ${path}`)
+      problems.push(`${docPath} sample omits ${path}`)
       continue
     }
     // YAML writes an empty string as `''`; the value it denotes is the empty string.
     const claimed = claimedRaw === "''" ? '' : claimedRaw
     if (claimed !== renderDefault(value)) {
-      problems.push(`${readmePath} sample says ${path}: ${claimedRaw}, the default is ${JSON.stringify(renderDefault(value))}`)
+      problems.push(`${docPath} sample says ${path}: ${claimedRaw}, the default is ${JSON.stringify(renderDefault(value))}`)
     }
   }
   for (const leaf of ['allow', 'deny']) {
     if (sample.get(`agentTools.${leaf}`) !== '[]') {
-      problems.push(`${readmePath} sample must show agentTools.${leaf}: [] (empty means the built-in allow-list)`)
+      problems.push(`${docPath} sample must show agentTools.${leaf}: [] (empty means the built-in allow-list)`)
     }
   }
 }
@@ -313,13 +316,12 @@ for (const readmePath of ['README.md', 'README.zh.md']) {
 // These numbers are stated in prose and enforced in code. A cap raised in one place and
 // not the other is a lie in documentation that no other check owns.
 
-const readmeText = read('README.md')
 const claimChecks = [
-  { file: 'src/dsh/driver.ts', name: 'MAX_IMAGE_BYTES', readme: /Capped at (\d+) MiB/, compute: (value) => value / (1024 * 1024), unit: 'MiB image cap' },
-  { file: 'src/mcp/http.ts', name: 'MAX_REQUEST_BYTES', readme: /over (\d+) MiB/, compute: (value) => value / (1024 * 1024), unit: 'MiB request-body cap' },
-  { file: 'src/dsh/driver.ts', name: 'MAX_PROMPT_IMAGES', readme: /at most (\d+);/, compute: (value) => value, unit: 'prompt images' },
-  { file: 'src/dsh/driver.ts', name: 'MAX_SHELL_JOBS', readme: /At most (\d+) jobs/, compute: (value) => value, unit: 'background jobs' },
-  { file: 'src/dsh/ownership.ts', name: 'MAX_OWNED_SESSIONS', readme: /newest (\d+) ids/, compute: (value) => value, unit: 'remembered owned ids' },
+  { file: 'src/dsh/driver.ts', name: 'MAX_IMAGE_BYTES', doc: 'docs/guide/tools.md', text: enToolsDoc, regex: /Capped at (\d+) MiB/, compute: (value) => value / (1024 * 1024), unit: 'MiB image cap' },
+  { file: 'src/mcp/http.ts', name: 'MAX_REQUEST_BYTES', doc: 'docs/guide/configuration.md', text: enConfigDoc, regex: /over (\d+) MiB/, compute: (value) => value / (1024 * 1024), unit: 'MiB request-body cap' },
+  { file: 'src/dsh/driver.ts', name: 'MAX_PROMPT_IMAGES', doc: 'docs/guide/tools.md', text: enToolsDoc, regex: /at most (\d+);/, compute: (value) => value, unit: 'prompt images' },
+  { file: 'src/dsh/driver.ts', name: 'MAX_SHELL_JOBS', doc: 'docs/guide/tools.md', text: enToolsDoc, regex: /At most (\d+) jobs/, compute: (value) => value, unit: 'background jobs' },
+  { file: 'src/dsh/ownership.ts', name: 'MAX_OWNED_SESSIONS', doc: 'docs/guide/configuration.md', text: enConfigDoc, regex: /newest (\d+) ids/, compute: (value) => value, unit: 'remembered owned ids' },
 ]
 for (const spec of claimChecks) {
   const source = read(spec.file)
@@ -336,11 +338,11 @@ for (const spec of claimChecks) {
     continue
   }
   const expected = spec.compute(value)
-  const claimed = spec.readme.exec(readmeText)
+  const claimed = spec.regex.exec(spec.text)
   if (claimed === null) {
-    problems.push(`README.md no longer states the ${spec.unit}`)
+    problems.push(`${spec.doc} no longer states the ${spec.unit}`)
   } else if (Number(claimed[1]) !== expected) {
-    problems.push(`README.md claims ${claimed[1]} for the ${spec.unit}, the code says ${expected}`)
+    problems.push(`${spec.doc} claims ${claimed[1]} for the ${spec.unit}, the code says ${expected}`)
   }
 }
 
@@ -415,7 +417,7 @@ function tableRows(path, heading) {
   return rows
 }
 
-for (const [path, heading] of [['README.md', '## Tools'], ['README.zh.md', '## 工具']]) {
+for (const [path, heading] of [['docs/guide/tools.md', '## Tools'], ['docs/guide/tools.zh.md', '## 工具']]) {
   const rows = tableRows(path, heading)
   const seen = new Set()
   const duplicates = []
@@ -500,7 +502,7 @@ function sampleKeys(path, heading) {
 // - `auth.token` is a secret with its own write-only control and file fallback.
 // - `agentTools.pluginDefault` is a deprecated migration key accepted and ignored.
 const configOptional = new Set(['auth.token', 'agentTools.pluginDefault'])
-for (const [path, heading] of [['README.md', '## Configuration'], ['README.zh.md', '## 配置']]) {
+for (const [path, heading] of [['docs/guide/configuration.md', '## Configuration'], ['docs/guide/configuration.zh.md', '## 配置']]) {
   const sample = sampleKeys(path, heading)
   const sampleLeaves = [...sample].filter((key) => key.includes('.'))
   for (const key of sampleLeaves) {
