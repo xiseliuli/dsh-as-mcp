@@ -84,7 +84,11 @@ function buildStore(ctx: ClientContext): SectionStore {
       try {
         const response = await fetch(STATUS_ROUTE, { headers: { accept: 'application/json' } })
         if (!response.ok) return undefined
-        return (await response.json()) as EndpointStatus
+        const data = (await response.json()) as Partial<EndpointStatus> | null
+        // `registerStatusRoute` falls back to `{}` when serialization fails; treat an
+        // incomplete payload as unknown rather than handing a broken object to the UI.
+        if (data === null || typeof data !== 'object' || typeof data.listening !== 'boolean') return undefined
+        return data as EndpointStatus
       } catch {
         // A host that mounts no status route is not an error worth rendering:
         // the configuration half of the panel is fully functional without it.

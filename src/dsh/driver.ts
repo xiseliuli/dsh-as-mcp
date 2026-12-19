@@ -39,6 +39,7 @@ import {
   type DshLlmRegistry,
   type DshPermissionPresets,
   type DshToolRegistry,
+  type DshToolSchema,
   type DshShellExecution,
   type DshShellExecutor,
   type DshShellProcess,
@@ -5665,6 +5666,31 @@ export class DshDriver {
    * that every installed plugin tool is discoverable before its Agent is created.
    * Actual calls are still checked against the requested session's own scope.
    */
+  /**
+   * Read visible tool schemas across DSH generations:
+   * - DSH <= 0.2.x exposes `registry.schemas(scope)`
+   * - DSH 0.2.2+ / 0.3.x exposes `registry.definitions(scope)` (0.3.x removed `schemas`)
+   */
+  private visibleToolSchemas(registry: DshToolRegistry, scope?: unknown): readonly DshToolSchema[] {
+    const raw = typeof registry.schemas === 'function'
+      ? registry.schemas(scope)
+      : typeof registry.definitions === 'function'
+        ? registry.definitions(scope)
+        : []
+    if (!Array.isArray(raw)) return []
+    return raw.flatMap((entry) => {
+      if (entry === null || typeof entry !== 'object') return []
+      const item = entry as { name?: unknown; description?: unknown; parameters?: unknown; inputSchema?: unknown }
+      if (typeof item.name !== 'string' || item.name === '') return []
+      const params = item.parameters ?? item.inputSchema
+      return [{
+        name: item.name,
+        description: typeof item.description === 'string' ? item.description : '',
+        parameters: params !== null && typeof params === 'object' ? (params as Record<string, unknown>) : {},
+      }]
+    })
+  }
+
   listAgentToolCatalog(): {
     tools: { name: string; description: string; source: 'builtin' | 'plugin'; scopes: number }[]
     agentsScanned: number
@@ -5674,7 +5700,13 @@ export class DshDriver {
     if (registry === undefined) return { tools: [], agentsScanned: agents.length }
     const catalog = new Map<string, { name: string; description: string; source: 'builtin' | 'plugin'; scopes: number }>()
     for (const agent of agents) {
-      for (const schema of registry.schemas(agent) ?? []) {
+      let schemas: readonly DshToolSchema[]
+      try {
+        schemas = this.visibleToolSchemas(registry, agent)
+      } catch {
+        continue
+      }
+      for (const schema of schemas) {
         const existing = catalog.get(schema.name)
         if (existing === undefined) {
           catalog.set(schema.name, {
@@ -5703,7 +5735,7 @@ export class DshDriver {
   }> {
     const registry = this.requireToolRegistry()
     const { agent, scopeError } = await this.resolveScope(request.sessionId)
-    const visible = registry.schemas(agent) ?? []
+    const visible = this.visibleToolSchemas(registry, agent)
     const tools = visible
       .filter((schema) => this.isAgentToolAllowed(schema.name))
       .map((schema) => ({

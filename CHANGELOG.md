@@ -6,6 +6,19 @@ plugin is pre-1.0, so a minor bump is a feature and a patch is a fix or docs.
 A Chinese summary of every release lives in [CHANGELOG.zh.md](./CHANGELOG.zh.md);
 this file stays the authoritative record.
 
+## 0.62.1
+
+- **Fix blank settings panel and `dsh_tool_list` crash on DSH 0.3.x.**
+  - DSH 0.3.x removed `ctx.tools.schemas()` in favour of `ctx.tools.definitions()`. `DshDriver` now
+    reads visible tool schemas via `registry.schemas()` when present and falls back to
+    `registry.definitions()` (normalising optional descriptions and `parameters`/`inputSchema`),
+    restoring both `dsh_tool_list` and the settings panel's Agent tool catalogue.
+  - Guarded `driver.listAgentToolCatalog()` inside `settingsStatus()` so a catalog read failure can
+    never collapse `/_dsh_as_mcp/status` into `{}`.
+  - Hardened the browser half: `readStatus()` rejects incomplete payloads lacking a boolean
+    `listening` field, and `ClientConfig` / `AgentToolCatalog` / `SkillBlacklistCatalog` guard
+    array and string accesses so a partial status payload can never blank the settings page.
+
 ## 0.62.0
 
 - **Independent `session_prompt` toggle (`tools.sessionPrompt`, default `true`).** Operators can now

@@ -222,10 +222,18 @@ export function apply(ctx: Context, config: unknown): void {
   // briefly cached because the settings panel polls status every few seconds.
   let skillCatalogCache: NonNullable<EndpointStatus['skillCatalog']> | undefined
   let skillCatalogCachedAt = 0
+  const readAgentToolCatalog = (): EndpointStatus['agentToolCatalog'] => {
+    try {
+      return driver.listAgentToolCatalog()
+    } catch (error) {
+      log.warn('[dsh-as-mcp] could not read agent tool catalog for settings status', error)
+      return { tools: [], agentsScanned: 0 }
+    }
+  }
   const settingsStatus = async (): Promise<EndpointStatus> => {
     const base = status()
     if (skillCatalogCache !== undefined && Date.now() - skillCatalogCachedAt < 30_000) {
-      return { ...base, agentToolCatalog: driver.listAgentToolCatalog(), skillCatalog: skillCatalogCache }
+      return { ...base, agentToolCatalog: readAgentToolCatalog(), skillCatalog: skillCatalogCache }
     }
     try {
       const catalog = await driver.listSkillCatalog()
@@ -247,7 +255,7 @@ export function apply(ctx: Context, config: unknown): void {
       }
       skillCatalogCachedAt = Date.now()
     }
-    return { ...base, agentToolCatalog: driver.listAgentToolCatalog(), skillCatalog: skillCatalogCache }
+    return { ...base, agentToolCatalog: readAgentToolCatalog(), skillCatalog: skillCatalogCache }
   }
   // Trace waits for both optional DSH services rather than making them hard plugin dependencies.
   ctx.inject(['tools', 'sessionQuery'], (traceCtx: Context) => {

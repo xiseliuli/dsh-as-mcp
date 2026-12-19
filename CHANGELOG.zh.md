@@ -6,6 +6,13 @@
 - 两份文件的**版本标题必须完全一致**（集合与顺序），由 `tools/check-docs.mjs` 强制检查——发布时漏写中文条目会让检查失败，中文读者不会悄悄落后一个版本。
 - 版本号遵循 SemVer；项目仍是 pre-1.0，所以 minor 是功能，patch 是修复或文档。
 
+## 0.62.1
+
+- **修复 DSH 0.3.x 下设置面板白屏与 `dsh_tool_list` 报错**：
+  - DSH 0.3.x 移除了 `ctx.tools.schemas()`，改为 `ctx.tools.definitions()`。`DshDriver` 现优先调用 `schemas()` 并在不存在时自动回退到 `definitions()`，同时修复 `dsh_tool_list` 与设置页的 Agent 工具目录枚举。
+  - 在 `settingsStatus()` 中为 `listAgentToolCatalog()` 补充异常隔离，避免目录读取异常把 `/_dsh_as_mcp/status` 拖垮成空对象 `{}`。
+  - 客户端 `readStatus()` 校验状态载荷完整性，并在 `ClientConfig`、工具目录与 Skill 目录组件中补齐数组与字段判空，防止异常状态导致页面白屏。
+
 ## 0.62.0
 
 - **`session_prompt` 独立总开关（`tools.sessionPrompt`，默认 `true`）**：可单独关闭触发 DSH 自身大模型轮次的 `session_prompt`，保留工作区、会话管理、文件、命令与 `dsh_tool_call` 直调能力；关闭 `tools.session` 时仍会联动关闭 `session_prompt`。

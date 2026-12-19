@@ -1243,7 +1243,8 @@ export interface DshToolExecutionInput {
  * executor. Declaring a single shape would be a lie on one of the two versions.
  */
 export interface DshToolRegistry {
-  schemas(scope?: unknown): DshToolSchema[]
+  /** DSH <= 0.2.x: read visible tool schemas (removed in 0.3.x in favour of `definitions`). */
+  schemas?(scope?: unknown): DshToolSchema[]
   execute(input: unknown): Promise<unknown>
   /** 0.2.2+: resolve a step's admitted tool set. The batch-contract marker. */
   resolve?(context: unknown): Promise<unknown>

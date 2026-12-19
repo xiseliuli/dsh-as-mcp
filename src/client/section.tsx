@@ -396,7 +396,7 @@ function ClientConfig({
           {t('client.tokenUnknownHint')} <code>{tokenFile}</code>
         </p>
       )}
-      {status !== undefined && status.enabledToolGroups.length > 0 && (
+      {Array.isArray(status?.enabledToolGroups) && status.enabledToolGroups.length > 0 && (
         <p className="dshmcp_note">
           {t('client.toolsLabel')}
           {status.enabledToolGroups.join(', ')}
@@ -492,11 +492,12 @@ function AgentToolCatalog({
   onManualWrite(field: 'allow' | 'deny', next: string[]): void
 }) {
   const [query, setQuery] = useState('')
-  const visible = tools.filter((tool) => tool.source === 'builtin' || includePluginTools)
+  const safeTools = Array.isArray(tools) ? tools : []
+  const visible = safeTools.filter((tool) => tool.source === 'builtin' || includePluginTools)
   const q = query.trim().toLowerCase()
   const filtered = q === ''
     ? visible
-    : visible.filter((tool) => tool.name.toLowerCase().includes(q) || tool.description.toLowerCase().includes(q))
+    : visible.filter((tool) => (tool.name ?? '').toLowerCase().includes(q) || (tool.description ?? '').toLowerCase().includes(q))
   const defaultAllowList = DEFAULT_AGENT_TOOLS.allow.length === builtinAllow.length
     && DEFAULT_AGENT_TOOLS.allow.every((name) => builtinAllow.includes(name))
 
@@ -627,10 +628,11 @@ function SkillBlacklistCatalog({
   onToggle(name: string, blocked: boolean): void
 }) {
   const [query, setQuery] = useState('')
+  const safeSkills = Array.isArray(skills) ? skills : []
   const q = query.trim().toLowerCase()
   const filtered = q === ''
-    ? skills
-    : skills.filter((skill) => skill.name.toLowerCase().includes(q) || skill.description.toLowerCase().includes(q))
+    ? safeSkills
+    : safeSkills.filter((skill) => (skill.name ?? '').toLowerCase().includes(q) || (skill.description ?? '').toLowerCase().includes(q))
 
   return (
     <details className="dshmcp_fold">
@@ -641,8 +643,8 @@ function SkillBlacklistCatalog({
       <div className="dshmcp_foldBody">
         {error !== undefined && <p className="dshmcp_note">{t('group.skillCatalog.error')}: {error}</p>}
         {!complete && error === undefined && <p className="dshmcp_note">{t('group.skillCatalog.incomplete')}</p>}
-        {complete && skills.length === 0 && <p className="dshmcp_note">{t('group.skillCatalog.empty')}</p>}
-        {skills.length > 0 && (
+        {complete && safeSkills.length === 0 && <p className="dshmcp_note">{t('group.skillCatalog.empty')}</p>}
+        {safeSkills.length > 0 && (
           <div className="dshmcp_toolbar">
             <input
               className="dshmcp_search"
@@ -655,7 +657,7 @@ function SkillBlacklistCatalog({
             />
           </div>
         )}
-        {skills.length > 0 && filtered.length === 0 && <p className="dshmcp_note">{t('group.skillCatalog.noMatch')}</p>}
+        {safeSkills.length > 0 && filtered.length === 0 && <p className="dshmcp_note">{t('group.skillCatalog.noMatch')}</p>}
         {filtered.length > 0 && (
           <div className="dshmcp_rows dshmcp_catalogList">
             {filtered.map((skill) => (
